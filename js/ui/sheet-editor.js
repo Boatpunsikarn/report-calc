@@ -1,0 +1,166 @@
+// ============================================================
+// ui/sheet-editor.js — หน้าแก้ไขแผ่นที่เลือก
+//   หัว: ชื่อแผ่น สถานะ ปุ่ม (อ่านใหม่ / ล้าง / ลบ)
+//   ยอดรวม: ช่อง 1, 2, 3 และรวมทั้งแผ่น
+//   ตัว: รูป (ถ้ามี) + ตาราง
+// ============================================================
+
+import { h, $ } from './dom.js';
+import { store } from '../services/sheet-store.js';
+import { readSheets, isBusy } from '../services/read-service.js';
+import { settings } from '../storage/settings.js';
+import { sheetTotals, formatNumber } from '../core/calc.js';
+import { createEmptyBlocks } from '../models/sheet.js';
+import { createSheetTable } from './sheet-table.js';
+import { createImagePanel } from './image-panel.js';
+import { forgetImage } from './image-urls.js';
+import { STATUS_TEXT } from './sheet-list.js';
+import { toast } from './toast.js';
+import { BLOCK_COUNT } from '../config.js';
+
+export function mountSheetEditor({ onEmptyAction }) {
+  const root = $('#editor');
+  let current = null; // { sheetId, table, totalsEl, statusEl, nameInput }
+
+  function render() {
+    const sheet = store.selected;
+    if (!sheet) {
+      current = null;
+      root.replaceChildren(emptyState(onEmptyAction));
+      return;
+    }
+    const table = createSheetTable(sheet, {
+      onCell: (b, r, k, v) => store.setCell(sheet.id, b, r, k, v),
+    });
+    table.setView(settings.get('blockView'));
+
+    const nameInput = h('input', {
+      class: 'sheet-name',
+      value: sheet.name,
+      'aria-label': 'ชื่อแผ่น',
+      onchange: (e) => store.update(sheet.id, { name: e.target.value.trim() || sheet.name }),
+    });
+    const statusEl = h('span', { class: 'badge' });
+    const totalsEl = h('div', { class: 'totals' });
+
+    const head = h(
+      'div',
+      { class: 'editor-head' },
+      nameInput,
+      statusEl,
+      h(
+        'div',
+        { class: 'editor-actions' },
+        sheet.imageId &&
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => reread(sheet) }, 'อ่านรูปใหม่'),
+        h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => clearSheet(sheet) }, 'ล้างตาราง'),
+        h('button', { class: 'btn btn-ghost btn-danger', type: 'button', onclick: () => removeSheet(sheet) }, 'ลบแผ่น'),
+      ),
+    );
+
+    const body = h(
+      'div',
+      { class: 'editor-body' + (sheet.imageId ? '' : ' no-image') },
+      sheet.imageId && createImagePanel(sheet),
+      h('div', { class: 'table-panel' }, viewSwitch(table), h('div', { class: 'table-scroll' }, table.el)),
+    );
+
+    root.replaceChildren(h('section', { class: 'editor' }, head, totalsEl, body));
+    current = { sheetId: sheet.id, table, totalsEl, statusEl };
+    refreshTotals(sheet);
+    refreshStatus(sheet);
+  }
+
+  function refreshTotals(sheet) {
+    const t = sheetTotals(sheet);
+    current.totalsEl.replaceChildren(
+      ...t.blocks.map((v, i) =>
+        h('div', { class: 'total-card' }, h('div', { class: 'total-label' }, `รวมช่อง ${i + 1}`), h('div', { class: 'total-value' }, formatNumber(v))),
+      ),
+      h(
+        'div',
+        { class: 'total-card grand' },
+        h('div', { class: 'total-label' }, 'รวมทั้งแผ่น'),
+        h('div', { class: 'total-value' }, formatNumber(t.total)),
+      ),
+    );
+  }
+
+  function refreshStatus(sheet) {
+    const text = sheet.status === 'error' ? `ผิดพลาด: ${sheet.error || ''}` : STATUS_TEXT[sheet.status];
+    current.statusEl.textContent = text;
+    current.statusEl.className = `badge badge-${sheet.status}`;
+    current.statusEl.hidden = !text;
+  }
+
+  // ---------- การกระทำ ----------
+  async function reread(sheet) {
+    if (isBusy()) return toast('รอให้งานที่ค้างอยู่เสร็จก่อน', 'warn');
+    if (!confirm('อ่านรูปนี้ใหม่? ตัวเลขที่แก้ไว้ในตารางจะถูกแทนที่')) return;
+    await readSheets([sheet.id]);
+    toast(store.get(sheet.id)?.status === 'error' ? 'อ่านไม่สำเร็จ' : 'อ่านเสร็จแล้ว', store.get(sheet.id)?.status === 'error' ? 'error' : 'ok');
+  }
+
+  function clearSheet(sheet) {
+    if (!confirm(`ล้างตัวเลขทั้งหมดใน "${sheet.name}"?`)) return;
+    store.update(sheet.id, { blocks: createEmptyBlocks() });
+  }
+
+  async function removeSheet(sheet) {
+    if (!confirm(`ลบ "${sheet.name}" ทั้งรูปและตาราง?`)) return;
+    forgetImage(sheet.imageId);
+    await store.remove(sheet.id);
+    toast('ลบแล้ว');
+  }
+
+  // ---------- ฟังเหตุการณ์ ----------
+  store.on('select', render);
+  store.on('cell', (sheet) => {
+    if (current?.sheetId !== sheet.id) return;
+    current.table.refreshTotals();
+    refreshTotals(sheet);
+  });
+  store.on('sheet', (sheet) => {
+    if (current?.sheetId !== sheet.id) return;
+    current.table.refreshValues();
+    refreshTotals(sheet);
+  });
+  store.on('list', () => {
+    if (!store.selected) return render();
+    if (current?.sheetId === store.selectedId) refreshStatus(store.selected);
+  });
+}
+
+function viewSwitch(table) {
+  const options = [['all', 'ทั้งหมด'], ...Array.from({ length: BLOCK_COUNT }, (_, i) => [String(i), `ช่อง ${i + 1}`])];
+  const wrap = h('div', { class: 'view-switch', role: 'group', 'aria-label': 'เลือกช่องที่แสดง' });
+  const buttons = options.map(([v, label]) =>
+    h('button', {
+      type: 'button',
+      class: 'seg' + (settings.get('blockView') === v ? ' on' : ''),
+      onclick: () => {
+        settings.set('blockView', v);
+        table.setView(v);
+        buttons.forEach((b) => b.classList.toggle('on', b === buttons[options.findIndex((o) => o[0] === v)]));
+      },
+    }, label),
+  );
+  wrap.append(...buttons);
+  return wrap;
+}
+
+function emptyState(onAction) {
+  return h(
+    'div',
+    { class: 'empty' },
+    h('div', { class: 'empty-icon' }, '🧾'),
+    h('h2', {}, 'ยังไม่มีแผ่นงาน'),
+    h('p', {}, 'เพิ่มรูปกระดาษรายงาน (เลือกได้ทีละหลายรูป) หรือลากรูปมาวางตรงนี้'),
+    h(
+      'div',
+      { class: 'empty-actions' },
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => onAction('upload') }, '＋ เพิ่มรูป'),
+      h('button', { class: 'btn', type: 'button', onclick: () => onAction('blank') }, 'แผ่นเปล่า (กรอกเอง)'),
+    ),
+  );
+}

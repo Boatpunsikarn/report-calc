@@ -1,0 +1,83 @@
+// ============================================================
+// services/read-service.js — เอารูปเข้าระบบ และสั่งตัวอ่านอ่านรูป
+// ขั้นตอน: เลือกรูป → ย่อ+เก็บรูป → สร้างแผ่น (รออ่าน) → อ่านพร้อมกันทีละ N รูป → ใส่ผลลงตาราง
+// ============================================================
+
+import { store } from './sheet-store.js';
+import { imageRepo } from '../storage/repository.js';
+import { settings } from '../storage/settings.js';
+import { getReader } from '../readers/registry.js';
+import { prepareImage, isImageFile } from '../core/image.js';
+import { runQueue } from '../core/queue.js';
+import { normalizeBlocks, nameFromFile } from '../models/sheet.js';
+import { Emitter } from '../core/events.js';
+import { READ_CONCURRENCY } from '../config.js';
+
+/** เหตุการณ์ 'progress' → { label, done, total } หรือ null เมื่อเสร็จ */
+export const readEvents = new Emitter();
+
+let busy = false;
+export const isBusy = () => busy;
+
+/**
+ * เพิ่มรูปหลายรูป แล้วอ่านทั้งหมด
+ * @param {File[]} files
+ */
+export async function importImages(files) {
+  const images = [...files].filter(isImageFile);
+  if (!images.length) return [];
+  // เรียงตามชื่อไฟล์ ให้ลำดับแผ่นตรงกับลำดับถ่าย
+  images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  // ย่อ+เก็บรูปพร้อมกันหลายรูป แล้วค่อยสร้างแผ่นตามลำดับ (ลำดับแผ่นจะได้ไม่สลับ)
+  const imageIds = new Array(images.length);
+  await withProgress('กำลังเพิ่มรูป', images, async (file, i) => {
+    imageIds[i] = await imageRepo.add(await prepareImage(file));
+  }, 2);
+
+  const created = [];
+  for (let i = 0; i < images.length; i++) {
+    if (!imageIds[i]) continue; // รูปที่เก็บไม่สำเร็จ
+    created.push(await store.add({ name: nameFromFile(images[i].name) || undefined, imageId: imageIds[i], status: 'pending' }));
+  }
+
+  if (created.length) store.select(created[0].id);
+  await readSheets(created.map((s) => s.id));
+  return created;
+}
+
+/** อ่าน (หรืออ่านใหม่) แผ่นที่ระบุ */
+export async function readSheets(ids) {
+  const reader = getReader(settings.get('readerId'));
+  const targets = ids.map((id) => store.get(id)).filter((s) => s && s.imageId);
+  for (const s of targets) store.update(s.id, { status: 'pending', error: null });
+
+  await withProgress(`กำลังอ่าน (${reader.name})`, targets, async (sheet) => {
+    store.update(sheet.id, { status: 'reading' });
+    try {
+      const image = await imageRepo.get(sheet.imageId);
+      if (!image) throw new Error('ไม่พบรูปของแผ่นนี้');
+      const apiKey = settings.get('apiKeys')?.[reader.id];
+      const result = await reader.read(image, { apiKey });
+      store.update(sheet.id, { blocks: normalizeBlocks(result?.blocks), status: 'done', error: null });
+    } catch (err) {
+      store.update(sheet.id, { status: 'error', error: err?.message || String(err) });
+      throw err;
+    }
+  }, READ_CONCURRENCY);
+  await store.flush();
+}
+
+async function withProgress(label, items, worker, concurrency) {
+  if (!items.length) return;
+  busy = true;
+  try {
+    await runQueue(items, worker, {
+      concurrency,
+      onProgress: ({ done, total, failed }) => readEvents.emit('progress', { label, done, total, failed }),
+    });
+  } finally {
+    busy = false;
+    readEvents.emit('progress', null);
+  }
+}

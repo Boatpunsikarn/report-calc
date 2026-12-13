@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>คิดเลขจากตาราง</title>
+  <meta name="description" content="อ่านตัวเลขจากรูปกระดาษรายงาน แก้ไข คำนวณยอดรวม และส่งออก Excel" />
+  <meta name="theme-color" content="#1f4e8c" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="28" height="28" />
+      <span>คิดเลขจากตาราง</span>
+    </div>
+    <nav class="actions">
+      <button id="btn-upload" class="btn btn-primary" type="button">＋ <span class="label">เพิ่มรูป</span></button>
+      <button id="btn-blank" class="btn" type="button" title="เพิ่มแผ่นเปล่าไว้กรอกเอง">▢ <span class="label">แผ่นเปล่า</span></button>
+      <div class="menu-wrap">
+        <button id="btn-export" class="btn" type="button" aria-haspopup="menu">⇩ <span class="label">ส่งออก</span></button>
+        <div id="export-menu" class="menu" role="menu" hidden>
+          <div class="menu-title">แผ่นนี้</div>
+          <button type="button" role="menuitem" data-export="one:xlsx">Excel (.xlsx)</button>
+          <button type="button" role="menuitem" data-export="one:csv">CSV</button>
+          <div class="menu-title">ทุกแผ่น</div>
+          <button type="button" role="menuitem" data-export="all:xlsx">Excel (แท็บละแผ่น)</button>
+          <button type="button" role="menuitem" data-export="all:csv">CSV (ต่อกันในไฟล์เดียว)</button>
+        </div>
+      </div>
+      <button id="btn-settings" class="btn btn-icon" type="button" aria-label="ตั้งค่า">⚙</button>
+    </nav>
+  </header>
+
+  <div id="progress" class="progress" hidden>
+    <div class="progress-label"></div>
+    <div class="progress-track"><div class="progress-fill"></div></div>
+  </div>
+
+  <nav id="sheet-list" class="sheet-list" aria-label="แผ่นทั้งหมด" hidden></nav>
+
+  <main id="editor"></main>
+
+  <dialog id="settings" class="dialog">
+    <form method="dialog" class="dialog-header">
+      <h2>ตั้งค่า</h2>
+      <button class="btn btn-icon" aria-label="ปิด">✕</button>
+    </form>
+    <div class="dialog-body"></div>
+  </dialog>
+
+  <div id="drop-overlay" class="drop-overlay" hidden><div>วางรูปตรงนี้</div></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <input id="file-input" type="file" accept="image/*" multiple hidden />
+</body>
+</html>

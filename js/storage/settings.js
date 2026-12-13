@@ -1,0 +1,36 @@
+// ============================================================
+// storage/settings.js — การตั้งค่าเล็ก ๆ เก็บใน localStorage ของเบราว์เซอร์
+// (API key ของ AI ในอนาคตจะเก็บที่นี่ — อยู่แค่ในเครื่องผู้ใช้ ไม่อยู่ในโค้ด)
+// ============================================================
+
+import { DEFAULT_READER_ID } from '../config.js';
+
+const KEY = 'report-calc:settings';
+
+const DEFAULTS = {
+  readerId: DEFAULT_READER_ID,
+  selectedSheetId: null,
+  hideImage: false, // ซ่อนรูปข้างตาราง
+  blockView: 'all', // 'all' | '0' | '1' | '2' — ดูทีละช่องบนจอเล็ก
+  apiKeys: {}, // { [readerId]: 'key' } — สำหรับตัวอ่าน AI ในอนาคต
+};
+
+function load() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+let current = load();
+
+export const settings = {
+  get(key) {
+    return current[key];
+  },
+  set(key, value) {
+    current = { ...current, [key]: value };
+    localStorage.setItem(KEY, JSON.stringify(current));
+  },
+};
