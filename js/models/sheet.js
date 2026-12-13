@@ -7,7 +7,8 @@
 //   status: 'pending' | 'reading' | 'done' | 'error',
 //   error: string | null,
 //   blocks: [                        // BLOCK_COUNT ช่อง
-//     { rows: [ { num, b, t, l } ] } // ROWS_PER_BLOCK แถว (เก็บเป็นข้อความตามที่พิมพ์)
+//     { rows: [ { num, b, t, l, unsure? } ] } // ROWS_PER_BLOCK แถว (เก็บเป็นข้อความตามที่พิมพ์)
+//                                              // unsure = ['b', ...] ช่องที่ AI ไม่แน่ใจ
 //   ]
 // }
 // ============================================================
@@ -58,13 +59,22 @@ export function normalizeBlocks(input) {
     if (!Array.isArray(rows)) return;
     rows.slice(0, ROWS_PER_BLOCK).forEach((row, ri) => {
       if (!row) return;
+      const target = blocks[bi].rows[ri];
       for (const k of ROW_KEYS) {
         const v = row[k];
-        blocks[bi].rows[ri][k] = v == null ? '' : String(v).trim();
+        target[k] = v == null ? '' : String(v).trim();
       }
+      // ช่องที่ AI ไม่แน่ใจ (ถ้ามี) — ไว้ไฮไลต์ให้คนเช็ก
+      const unsure = Array.isArray(row.unsure) ? row.unsure.filter((k) => ROW_KEYS.includes(k)) : [];
+      if (unsure.length) target.unsure = unsure;
     });
   });
   return blocks;
+}
+
+/** นับช่องที่ AI ไม่แน่ใจ (ยังไม่ได้แก้/ยืนยัน) */
+export function countUnsure(sheet) {
+  return sheet.blocks.reduce((n, b) => n + b.rows.reduce((m, r) => m + (r.unsure?.length || 0), 0), 0);
 }
 
 /** ตารางว่างทั้งหมดหรือไม่ */

@@ -13,10 +13,11 @@ const FIELDS = [LABEL_FIELD, ...AMOUNT_FIELDS];
 
 /**
  * @param {object} sheet
- * @param {{ onCell: (b:number, r:number, key:string, value:string) => void }} handlers
+ * @param {{ onCell: (b:number, r:number, key:string, value:string) => void,
+ *           onConfirm: (b:number, r:number, key:string) => void }} handlers
  * @returns {{ el: HTMLElement, refreshTotals: () => void, refreshValues: () => void, setView: (v:string)=>void }}
  */
-export function createSheetTable(sheet, { onCell }) {
+export function createSheetTable(sheet, { onCell, onConfirm }) {
   const blockCount = sheet.blocks.length;
 
   // ---------- หัวตาราง ----------
@@ -79,6 +80,7 @@ export function createSheetTable(sheet, { onCell }) {
       const { b, r, k } = input.dataset;
       input.value = sheet.blocks[b].rows[r][k];
       markInvalid(input);
+      markUnsure(input);
     }
     refreshTotals();
   }
@@ -86,6 +88,14 @@ export function createSheetTable(sheet, { onCell }) {
   function refreshTotals() {
     const totals = sheetTotals(sheet);
     totals.blocks.forEach((t, b) => (totalCells[b].textContent = formatNumber(t)));
+  }
+
+  /** ช่องที่ AI ไม่แน่ใจ → สีส้ม จนกว่าจะแก้หรือกด Enter ยืนยัน */
+  function markUnsure(input) {
+    const { b, r, k } = input.dataset;
+    const on = !!sheet.blocks[b].rows[r].unsure?.includes(k);
+    input.classList.toggle('unsure', on);
+    input.title = on ? 'AI ไม่แน่ใจช่องนี้ — เช็กกับรูป แล้วแก้หรือกด Enter เพื่อยืนยัน' : '';
   }
 
   function markInvalid(input) {
@@ -100,6 +110,7 @@ export function createSheetTable(sheet, { onCell }) {
     const { b, r, k } = input.dataset;
     markInvalid(input);
     onCell(Number(b), Number(r), k, input.value);
+    markUnsure(input);
   });
 
   table.addEventListener('focusin', (e) => {
@@ -117,6 +128,11 @@ export function createSheetTable(sheet, { onCell }) {
     const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
     const atEnd = input.selectionStart === input.value.length;
     const allSelected = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+
+    if (e.key === 'Enter' && input.classList.contains('unsure')) {
+      onConfirm?.(b, r, input.dataset.k);
+      markUnsure(input);
+    }
 
     if (e.key === 'Enter' || e.key === 'ArrowDown') target = inputAt(b, r + 1, FIELDS[fi].key);
     else if (e.key === 'ArrowUp') target = inputAt(b, r - 1, FIELDS[fi].key);
@@ -148,6 +164,7 @@ export function createSheetTable(sheet, { onCell }) {
     el: table,
     refreshTotals,
     refreshValues,
+    refreshUnsure: () => inputs.forEach(markUnsure),
     setView: (v) => (table.dataset.view = v),
   };
 }

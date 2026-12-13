@@ -5,6 +5,7 @@
 
 import { manualReader } from './manual-reader.js';
 import { demoReader } from './demo-reader.js';
+import { geminiReader } from './gemini-reader.js';
 import { DEFAULT_READER_ID } from '../config.js';
 
 /** ที่จองไว้สำหรับ AI — ยังใช้ไม่ได้ จะทำในขั้นถัดไป */
@@ -22,7 +23,7 @@ const comingSoon = (id, name) => ({
 export const READERS = [
   manualReader,
   demoReader,
-  comingSoon('gemini', 'Gemini Flash'),
+  geminiReader,
   comingSoon('claude', 'Claude'),
   comingSoon('openai', 'GPT'),
 ];

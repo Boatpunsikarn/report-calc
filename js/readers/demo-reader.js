@@ -11,7 +11,9 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 function randomRow() {
   const digits = Math.random() < 0.3 ? 3 : 2;
   const num = String(Math.floor(Math.random() * 10 ** digits)).padStart(digits, '0');
-  return { num, b: pick(AMOUNTS.slice(2)), t: pick(AMOUNTS), l: pick(AMOUNTS) };
+  const row = { num, b: pick(AMOUNTS.slice(2)), t: pick(AMOUNTS), l: pick(AMOUNTS) };
+  if (Math.random() < 0.08) row.unsure = [pick(['num', 'b', 'l'])]; // จำลองช่องที่ AI ไม่แน่ใจ
+  return row;
 }
 
 export const demoReader = {

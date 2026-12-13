@@ -81,9 +81,22 @@ class SheetStore extends Emitter {
   setCell(id, blockIndex, rowIndex, key, value) {
     const sheet = this.get(id);
     if (!sheet) return;
-    sheet.blocks[blockIndex].rows[rowIndex][key] = value;
+    const row = sheet.blocks[blockIndex].rows[rowIndex];
+    row[key] = value;
+    if (row.unsure) {
+      row.unsure = row.unsure.filter((k) => k !== key); // แก้แล้ว = ยืนยันแล้ว
+      if (!row.unsure.length) delete row.unsure;
+    }
     this.#touch(sheet);
     this.emit('cell', sheet);
+  }
+
+  /** กดยืนยันช่องที่ AI ไม่แน่ใจ โดยไม่แก้ค่า */
+  confirmCell(id, blockIndex, rowIndex, key) {
+    const sheet = this.get(id);
+    const row = sheet?.blocks[blockIndex].rows[rowIndex];
+    if (!row?.unsure?.includes(key)) return;
+    this.setCell(id, blockIndex, rowIndex, key, row[key]);
   }
 
   /** แก้ข้อมูลระดับแผ่น เช่น name, status, blocks */

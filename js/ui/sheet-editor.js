@@ -7,10 +7,11 @@
 
 import { h, $ } from './dom.js';
 import { store } from '../services/sheet-store.js';
-import { readSheets, isBusy } from '../services/read-service.js';
+import { isBusy } from '../services/read-service.js';
+import { readWithFeedback } from './read-actions.js';
 import { settings } from '../storage/settings.js';
 import { sheetTotals, formatNumber } from '../core/calc.js';
-import { createEmptyBlocks } from '../models/sheet.js';
+import { createEmptyBlocks, isSheetEmpty, countUnsure } from '../models/sheet.js';
 import { createSheetTable } from './sheet-table.js';
 import { createImagePanel } from './image-panel.js';
 import { forgetImage } from './image-urls.js';
@@ -31,6 +32,7 @@ export function mountSheetEditor({ onEmptyAction }) {
     }
     const table = createSheetTable(sheet, {
       onCell: (b, r, k, v) => store.setCell(sheet.id, b, r, k, v),
+      onConfirm: (b, r, k) => store.confirmCell(sheet.id, b, r, k),
     });
     table.setView(settings.get('blockView'));
 
@@ -42,6 +44,7 @@ export function mountSheetEditor({ onEmptyAction }) {
     });
     const statusEl = h('span', { class: 'badge' });
     const totalsEl = h('div', { class: 'totals' });
+    const unsureEl = h('div', { class: 'unsure-bar' });
 
     const head = h(
       'div',
@@ -65,8 +68,9 @@ export function mountSheetEditor({ onEmptyAction }) {
       h('div', { class: 'table-panel' }, viewSwitch(table), h('div', { class: 'table-scroll' }, table.el)),
     );
 
-    root.replaceChildren(h('section', { class: 'editor' }, head, totalsEl, body));
-    current = { sheetId: sheet.id, table, totalsEl, statusEl };
+    root.replaceChildren(h('section', { class: 'editor' }, head, totalsEl, unsureEl, body));
+    current = { sheetId: sheet.id, table, totalsEl, statusEl, unsureEl };
+    refreshUnsure(sheet);
     refreshTotals(sheet);
     refreshStatus(sheet);
   }
@@ -86,6 +90,23 @@ export function mountSheetEditor({ onEmptyAction }) {
     );
   }
 
+  function refreshUnsure(sheet) {
+    const n = countUnsure(sheet);
+    current.unsureEl.hidden = n === 0;
+    if (!n) return;
+    current.unsureEl.replaceChildren(
+      h('span', {}, `AI ไม่แน่ใจ ${n} ช่อง (สีส้ม) — เช็กกับรูป แล้วแก้ หรือกด Enter ที่ช่องเพื่อยืนยัน`),
+      h('button', { class: 'btn btn-sm', type: 'button', onclick: () => confirmAll(sheet) }, 'ยืนยันทั้งหมด'),
+    );
+  }
+
+  function confirmAll(sheet) {
+    sheet.blocks.forEach((block, b) =>
+      block.rows.forEach((row, r) => [...(row.unsure || [])].forEach((k) => store.confirmCell(sheet.id, b, r, k))),
+    );
+    current.table.refreshUnsure();
+  }
+
   function refreshStatus(sheet) {
     const text = sheet.status === 'error' ? `ผิดพลาด: ${sheet.error || ''}` : STATUS_TEXT[sheet.status];
     current.statusEl.textContent = text;
@@ -96,9 +117,9 @@ export function mountSheetEditor({ onEmptyAction }) {
   // ---------- การกระทำ ----------
   async function reread(sheet) {
     if (isBusy()) return toast('รอให้งานที่ค้างอยู่เสร็จก่อน', 'warn');
-    if (!confirm('อ่านรูปนี้ใหม่? ตัวเลขที่แก้ไว้ในตารางจะถูกแทนที่')) return;
-    await readSheets([sheet.id]);
-    toast(store.get(sheet.id)?.status === 'error' ? 'อ่านไม่สำเร็จ' : 'อ่านเสร็จแล้ว', store.get(sheet.id)?.status === 'error' ? 'error' : 'ok');
+    const hasData = !isSheetEmpty(sheet);
+    if (hasData && !confirm('อ่านรูปนี้ใหม่? ตัวเลขที่แก้ไว้ในตารางจะถูกแทนที่')) return;
+    await readWithFeedback([sheet.id]);
   }
 
   function clearSheet(sheet) {
@@ -119,11 +140,13 @@ export function mountSheetEditor({ onEmptyAction }) {
     if (current?.sheetId !== sheet.id) return;
     current.table.refreshTotals();
     refreshTotals(sheet);
+    refreshUnsure(sheet);
   });
   store.on('sheet', (sheet) => {
     if (current?.sheetId !== sheet.id) return;
     current.table.refreshValues();
     refreshTotals(sheet);
+    refreshUnsure(sheet);
   });
   store.on('list', () => {
     if (!store.selected) return render();

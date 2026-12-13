@@ -19,6 +19,28 @@ export const readEvents = new Emitter();
 let busy = false;
 export const isBusy = () => busy;
 
+/** ตัวอ่านที่เลือกต้องใช้ key แต่ยังไม่ได้ใส่ */
+export class MissingKeyError extends Error {
+  constructor(reader) {
+    super(`ยังไม่ได้ใส่ API key ของ ${reader.name}`);
+    this.reader = reader;
+  }
+}
+
+export function currentReader() {
+  const reader = getReader(settings.get('readerId'));
+  return {
+    reader,
+    apiKey: settings.get('apiKeys')?.[reader.id] || '',
+    model: settings.get('models')?.[reader.id] || reader.defaultModel,
+  };
+}
+
+/** แผ่นที่มีรูปแต่ยังไม่ได้อ่าน หรืออ่านพลาด */
+export function unreadSheetIds() {
+  return store.sheets.filter((s) => s.imageId && (s.status === 'pending' || s.status === 'error')).map((s) => s.id);
+}
+
 /**
  * เพิ่มรูปหลายรูป แล้วอ่านทั้งหมด
  * @param {File[]} files
@@ -42,13 +64,19 @@ export async function importImages(files) {
   }
 
   if (created.length) store.select(created[0].id);
-  await readSheets(created.map((s) => s.id));
+  try {
+    await readSheets(created.map((s) => s.id));
+  } catch (err) {
+    err.created = created; // แผ่นถูกสร้างแล้ว (สถานะรออ่าน) แม้อ่านไม่ได้
+    throw err;
+  }
   return created;
 }
 
-/** อ่าน (หรืออ่านใหม่) แผ่นที่ระบุ */
+/** อ่าน (หรืออ่านใหม่) แผ่นที่ระบุ — โยน MissingKeyError ถ้ายังไม่มี key */
 export async function readSheets(ids) {
-  const reader = getReader(settings.get('readerId'));
+  const { reader, apiKey, model } = currentReader();
+  if (reader.needsApiKey && !apiKey) throw new MissingKeyError(reader);
   const targets = ids.map((id) => store.get(id)).filter((s) => s && s.imageId);
   for (const s of targets) store.update(s.id, { status: 'pending', error: null });
 
@@ -57,8 +85,7 @@ export async function readSheets(ids) {
     try {
       const image = await imageRepo.get(sheet.imageId);
       if (!image) throw new Error('ไม่พบรูปของแผ่นนี้');
-      const apiKey = settings.get('apiKeys')?.[reader.id];
-      const result = await reader.read(image, { apiKey });
+      const result = await reader.read(image, { apiKey, model });
       store.update(sheet.id, { blocks: normalizeBlocks(result?.blocks), status: 'done', error: null });
     } catch (err) {
       store.update(sheet.id, { status: 'error', error: err?.message || String(err) });

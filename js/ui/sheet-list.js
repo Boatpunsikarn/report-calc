@@ -6,6 +6,8 @@ import { h, $ } from './dom.js';
 import { store } from '../services/sheet-store.js';
 import { sheetTotals, formatNumber } from '../core/calc.js';
 import { imageUrl } from './image-urls.js';
+import { unreadSheetIds, readEvents } from '../services/read-service.js';
+import { readWithFeedback } from './read-actions.js';
 
 export const STATUS_TEXT = {
   pending: 'รออ่าน',
@@ -18,7 +20,7 @@ export function mountSheetList() {
   const root = $('#sheet-list');
 
   function render() {
-    root.replaceChildren(...store.sheets.map(item));
+    root.replaceChildren(...store.sheets.map(item), pendingButton());
     root.hidden = store.sheets.length === 0;
     markSelected();
   }
@@ -43,6 +45,13 @@ export function mountSheetList() {
     );
   }
 
+  /** ปุ่ม "อ่านที่ค้าง" — โชว์เมื่อมีแผ่นรออ่าน/อ่านพลาด และไม่ได้กำลังอ่านอยู่ */
+  function pendingButton() {
+    const ids = unreadSheetIds();
+    if (!ids.length || store.sheets.some((s) => s.status === 'reading')) return '';
+    return h('button', { class: 'chip chip-action', type: 'button', onclick: () => readWithFeedback(unreadSheetIds()) }, `↻ อ่านที่ค้าง (${ids.length})`);
+  }
+
   function markSelected() {
     root.querySelectorAll('.chip').forEach((el) => {
       const on = el.dataset.id === store.selectedId;
@@ -52,6 +61,7 @@ export function mountSheetList() {
   }
 
   store.on('list', render);
+  readEvents.on('progress', (p) => p || render());
   store.on('select', markSelected);
   const updateTotal = (sheet) => {
     const el = root.querySelector(`.chip[data-id="${sheet.id}"] .chip-total`);

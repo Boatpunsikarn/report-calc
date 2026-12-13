@@ -4,7 +4,7 @@
 
 import { $ } from './dom.js';
 import { store } from '../services/sheet-store.js';
-import { importImages, isBusy } from '../services/read-service.js';
+import { addImagesWithFeedback } from './read-actions.js';
 import { exportSheets } from '../export/index.js';
 import { toast } from './toast.js';
 
@@ -68,22 +68,7 @@ export function mountToolbar({ openSettings }) {
     await addFiles([...(e.dataTransfer?.files || [])]);
   });
 
-  async function addFiles(files) {
-    if (!files.length) return;
-    if (isBusy()) return toast('รอให้งานที่ค้างอยู่เสร็จก่อน', 'warn');
-    try {
-      const created = await importImages(files);
-      if (!created.length) return toast('ไม่พบไฟล์รูป', 'warn');
-      const failed = created.filter((s) => store.get(s.id)?.status === 'error').length;
-      toast(
-        failed ? `เพิ่ม ${created.length} แผ่น (อ่านไม่สำเร็จ ${failed})` : `เพิ่ม ${created.length} แผ่นแล้ว`,
-        failed ? 'warn' : 'ok',
-      );
-    } catch (err) {
-      console.error(err);
-      toast('เพิ่มรูปไม่สำเร็จ: ' + err.message, 'error', 5000);
-    }
-  }
+  const addFiles = (files) => addImagesWithFeedback(files);
 
   return actions;
 }
