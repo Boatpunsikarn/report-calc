@@ -18,17 +18,26 @@ export const geminiReader = {
   keyHelpUrl: 'https://aistudio.google.com/apikey',
   keyHelpText: 'ขอ key ได้ที่ Google AI Studio',
   available: true,
+  // fast = ระดับการ "คิด" ที่ต่ำสุดที่รุ่นนั้นรับได้ (คิดน้อย = ตอบเร็ว ถูกลง)
+  // ที่มา: https://ai.google.dev/gemini-api/docs/thinking — 3.8 Flash ไม่รับ 'minimal'
   models: [
-    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash (แนะนำ)' },
-    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash' },
-    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (ถูกสุด เร็วสุด)' },
+    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash (แม่นสุด)', fast: 'low' },
+    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', fast: 'minimal' },
+    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (เร็วสุด ถูกสุด)', fast: 'minimal' },
   ],
   defaultModel: 'gemini-3.8-flash',
+  /** โหมดความเร็ว: 'fast' = คิดน้อย (ค่าเริ่มต้น), 'careful' = ใช้ค่าเดิมของรุ่น (ช้ากว่า อาจแม่นขึ้น) */
+  speedModes: [
+    { id: 'fast', name: 'เร็ว (แนะนำ)' },
+    { id: 'careful', name: 'ละเอียด (ช้ากว่า)' },
+  ],
+  defaultSpeed: 'fast',
 
   /** สร้าง body ของคำขอ (แยกออกมาให้ทดสอบได้) */
-  buildRequest(base64, mimeType, { withSchema = true } = {}) {
+  buildRequest(base64, mimeType, { withSchema = true, thinkingLevel = null } = {}) {
     const generationConfig = { responseMimeType: 'application/json' }; // ไม่ตั้ง temperature — รุ่น 3.x แนะนำให้ใช้ค่าเดิม
     if (withSchema) generationConfig.responseJsonSchema = SHEET_SCHEMA;
+    if (thinkingLevel) generationConfig.thinkingConfig = { thinkingLevel };
     return {
       contents: [
         {
@@ -40,28 +49,36 @@ export const geminiReader = {
     };
   },
 
-  async read(image, { apiKey, model, signal } = {}) {
+  async read(image, { apiKey, model, speed, signal } = {}) {
     if (!apiKey) throw new Error('ยังไม่ได้ใส่ API key ของ Gemini (ไปที่ ⚙ ตั้งค่า)');
+    model = model || this.defaultModel;
     const base64 = await blobToBase64(image);
-    const url = `${API}/models/${encodeURIComponent(model || this.defaultModel)}:generateContent`;
-    const call = (withSchema) =>
+    const url = `${API}/models/${encodeURIComponent(model)}:generateContent`;
+    let thinkingLevel = (speed || this.defaultSpeed) === 'fast' ? this.models.find((m) => m.id === model)?.fast || 'low' : null;
+    let withSchema = true;
+    const call = () =>
       fetchJson(
         url,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify(this.buildRequest(base64, image.type || 'image/jpeg', { withSchema })),
+          body: JSON.stringify(this.buildRequest(base64, image.type || 'image/jpeg', { withSchema, thinkingLevel })),
         },
-        { signal },
+        { signal, retries: 2, timeoutMs: 90_000 },
       );
 
     let data;
-    try {
-      data = await call(true);
-    } catch (err) {
-      // ถ้ารุ่นนั้นไม่รับ schema แบบนี้ ลองใหม่โดยให้ตอบ JSON ตามคำสั่งอย่างเดียว
-      if (err instanceof ApiError && err.status === 400 && /schema/i.test(err.message)) data = await call(false);
-      else throw friendlyError(err);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        data = await call();
+        break;
+      } catch (err) {
+        // รุ่นไม่รับการตั้งค่าบางอย่าง → ตัดออกแล้วลองใหม่ (ไม่เสียรอบลองซ้ำของเน็ต)
+        const bad400 = err instanceof ApiError && err.status === 400 && attempt < 2;
+        if (bad400 && thinkingLevel && /think/i.test(err.message)) thinkingLevel = null;
+        else if (bad400 && withSchema && /schema/i.test(err.message)) withSchema = false;
+        else throw friendlyError(err);
+      }
     }
 
     const candidate = data?.candidates?.[0];

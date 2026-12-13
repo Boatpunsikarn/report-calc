@@ -13,7 +13,7 @@ import { normalizeBlocks, nameFromFile } from '../models/sheet.js';
 import { Emitter } from '../core/events.js';
 import { READ_CONCURRENCY } from '../config.js';
 
-/** เหตุการณ์ 'progress' → { label, done, total } หรือ null เมื่อเสร็จ */
+/** เหตุการณ์ 'progress' → { label, done, total, failed, startedAt } หรือ null เมื่อเสร็จ */
 export const readEvents = new Emitter();
 
 let busy = false;
@@ -33,6 +33,7 @@ export function currentReader() {
     reader,
     apiKey: settings.get('apiKeys')?.[reader.id] || '',
     model: settings.get('models')?.[reader.id] || reader.defaultModel,
+    speed: settings.get('speeds')?.[reader.id] || reader.defaultSpeed,
   };
 }
 
@@ -75,20 +76,21 @@ export async function importImages(files) {
 
 /** อ่าน (หรืออ่านใหม่) แผ่นที่ระบุ — โยน MissingKeyError ถ้ายังไม่มี key */
 export async function readSheets(ids) {
-  const { reader, apiKey, model } = currentReader();
+  const { reader, apiKey, model, speed } = currentReader();
   if (reader.needsApiKey && !apiKey) throw new MissingKeyError(reader);
   const targets = ids.map((id) => store.get(id)).filter((s) => s && s.imageId);
   for (const s of targets) store.update(s.id, { status: 'pending', error: null });
 
   await withProgress(`กำลังอ่าน (${reader.name})`, targets, async (sheet) => {
-    store.update(sheet.id, { status: 'reading' });
+    const startedAt = Date.now();
+    store.update(sheet.id, { status: 'reading', readStartedAt: startedAt });
     try {
       const image = await imageRepo.get(sheet.imageId);
       if (!image) throw new Error('ไม่พบรูปของแผ่นนี้');
-      const result = await reader.read(image, { apiKey, model });
-      store.update(sheet.id, { blocks: normalizeBlocks(result?.blocks), status: 'done', error: null });
+      const result = await reader.read(image, { apiKey, model, speed });
+      store.update(sheet.id, { blocks: normalizeBlocks(result?.blocks), status: 'done', error: null, readMs: Date.now() - startedAt });
     } catch (err) {
-      store.update(sheet.id, { status: 'error', error: err?.message || String(err) });
+      store.update(sheet.id, { status: 'error', error: err?.message || String(err), readMs: Date.now() - startedAt });
       throw err;
     }
   }, READ_CONCURRENCY);
@@ -98,10 +100,11 @@ export async function readSheets(ids) {
 async function withProgress(label, items, worker, concurrency) {
   if (!items.length) return;
   busy = true;
+  const startedAt = Date.now();
   try {
     await runQueue(items, worker, {
       concurrency,
-      onProgress: ({ done, total, failed }) => readEvents.emit('progress', { label, done, total, failed }),
+      onProgress: ({ done, total, failed }) => readEvents.emit('progress', { label, done, total, failed, startedAt }),
     });
   } finally {
     busy = false;

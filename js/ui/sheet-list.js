@@ -8,6 +8,7 @@ import { sheetTotals, formatNumber } from '../core/calc.js';
 import { imageUrl } from './image-urls.js';
 import { unreadSheetIds, readEvents } from '../services/read-service.js';
 import { readWithFeedback } from './read-actions.js';
+import { formatDuration } from './time.js';
 
 export const STATUS_TEXT = {
   pending: 'รออ่าน',
@@ -59,6 +60,15 @@ export function mountSheetList() {
       if (on) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   }
+
+  // นับเวลาให้แผ่นที่กำลังอ่าน ให้เห็นว่ายังทำงานอยู่
+  setInterval(() => {
+    root.querySelectorAll('.chip.status-reading').forEach((el) => {
+      const s = store.get(el.dataset.id);
+      const t = el.querySelector('.chip-total');
+      if (s?.readStartedAt && t) t.textContent = `กำลังอ่าน… ${formatDuration(Date.now() - s.readStartedAt)}`;
+    });
+  }, 1000);
 
   store.on('list', render);
   readEvents.on('progress', (p) => p || render());

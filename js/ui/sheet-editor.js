@@ -17,6 +17,7 @@ import { createImagePanel } from './image-panel.js';
 import { forgetImage } from './image-urls.js';
 import { STATUS_TEXT } from './sheet-list.js';
 import { toast } from './toast.js';
+import { formatDuration } from './time.js';
 import { BLOCK_COUNT } from '../config.js';
 
 export function mountSheetEditor({ onEmptyAction }) {
@@ -108,7 +109,8 @@ export function mountSheetEditor({ onEmptyAction }) {
   }
 
   function refreshStatus(sheet) {
-    const text = sheet.status === 'error' ? `ผิดพลาด: ${sheet.error || ''}` : STATUS_TEXT[sheet.status];
+    let text = sheet.status === 'error' ? `ผิดพลาด: ${sheet.error || ''}` : STATUS_TEXT[sheet.status];
+    if (sheet.status === 'done' && sheet.readMs) text = `AI อ่านใช้ ${formatDuration(sheet.readMs)}`;
     current.statusEl.textContent = text;
     current.statusEl.className = `badge badge-${sheet.status}`;
     current.statusEl.hidden = !text;

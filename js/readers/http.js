@@ -27,6 +27,7 @@ export async function fetchJson(url, init, { retries = 3, timeoutMs = 120_000, s
       res = await fetch(url, { ...init, signal: combined });
     } catch (err) {
       if (signal?.aborted) throw err;
+      if (timeout.aborted) throw new ApiError('AI ตอบช้าเกินไป (หมดเวลา) กดอ่านซ้ำได้', 0); // ไม่ลองซ้ำ ไม่งั้นค้างนาน
       if (attempt >= retries) throw new ApiError(timeout.aborted ? 'หมดเวลารอ AI ตอบ' : 'เชื่อมต่อไม่ได้ (เช็กอินเทอร์เน็ต)', 0);
       await wait(backoff(attempt));
       continue;

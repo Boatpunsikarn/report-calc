@@ -116,6 +116,20 @@ export function mountSettingsDialog() {
       ),
     );
 
+    const speeds = settings.get('speeds') || {};
+    const speedSelect =
+      reader.speedModes &&
+      h(
+        'select',
+        {
+          class: 'text-input',
+          onchange: (e) => settings.set('speeds', { ...settings.get('speeds'), [reader.id]: e.target.value }),
+        },
+        reader.speedModes.map((m) =>
+          h('option', { value: m.id, selected: (speeds[reader.id] || reader.defaultSpeed) === m.id }, m.name),
+        ),
+      );
+
     return h(
       'div',
       { class: 'ai-section' },
@@ -131,6 +145,9 @@ export function mountSettingsDialog() {
       ),
       h('label', { class: 'field-label' }, 'รุ่น AI'),
       modelSelect,
+      speedSelect && h('label', { class: 'field-label' }, 'ความเร็ว'),
+      speedSelect,
+      speedSelect && h('p', { class: 'hint' }, '"เร็ว" ให้ AI คิดน้อยลง ตอบไวกว่า ถ้าอ่านผิดเยอะค่อยลอง "ละเอียด"'),
     );
   }
 

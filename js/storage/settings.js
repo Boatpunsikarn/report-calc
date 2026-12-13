@@ -14,6 +14,7 @@ const DEFAULTS = {
   blockView: 'all', // 'all' | '0' | '1' | '2' — ดูทีละช่องบนจอเล็ก
   apiKeys: {}, // { [readerId]: 'key' } — API key ของ AI แต่ละเจ้า (อยู่ในเครื่องนี้เท่านั้น)
   models: {}, // { [readerId]: 'model-id' } — รุ่น AI ที่เลือก
+  speeds: {}, // { [readerId]: 'fast' | 'careful' } — โหมดความเร็ว
 };
 
 function load() {
