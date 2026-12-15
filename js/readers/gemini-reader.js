@@ -1,12 +1,14 @@
 // ============================================================
 // readers/gemini-reader.js — อ่านรูปด้วย Google Gemini
 // เรียก API ตรงจากเบราว์เซอร์ด้วย API key ของผู้ใช้เอง (key อยู่ในเครื่อง ไม่อยู่ในโค้ด)
+// ยิง 3 คำขอพร้อมกัน (ช่องซ้าย / กลาง / ขวา) แล้วรวมเป็นแผ่นเดียว
 // เอกสาร: https://ai.google.dev/gemini-api/docs
 // ============================================================
 
-import { SHEET_PROMPT, SHEET_SCHEMA, parseSheetJson } from './sheet-prompt.js';
+import { blockPrompt, parseBlockText } from './sheet-prompt.js';
 import { fetchJson, ApiError } from './http.js';
 import { blobToBase64 } from '../core/image.js';
+import { BLOCK_COUNT } from '../config.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -33,18 +35,12 @@ export const geminiReader = {
   ],
   defaultSpeed: 'fast',
 
-  /** สร้าง body ของคำขอ (แยกออกมาให้ทดสอบได้) */
-  buildRequest(base64, mimeType, { withSchema = true, thinkingLevel = null } = {}) {
-    const generationConfig = { responseMimeType: 'application/json' }; // ไม่ตั้ง temperature — รุ่น 3.x แนะนำให้ใช้ค่าเดิม
-    if (withSchema) generationConfig.responseJsonSchema = SHEET_SCHEMA;
+  /** สร้าง body ของคำขอ 1 ช่อง (แยกออกมาให้ทดสอบได้) */
+  buildRequest(base64, mimeType, blockIndex, { thinkingLevel = null } = {}) {
+    const generationConfig = { responseMimeType: 'text/plain', maxOutputTokens: 4096 };
     if (thinkingLevel) generationConfig.thinkingConfig = { thinkingLevel };
     return {
-      contents: [
-        {
-          role: 'user',
-          parts: [{ inlineData: { mimeType, data: base64 } }, { text: SHEET_PROMPT }],
-        },
-      ],
+      contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: base64 } }, { text: blockPrompt(blockIndex) }] }],
       generationConfig,
     };
   },
@@ -53,45 +49,22 @@ export const geminiReader = {
     if (!apiKey) throw new Error('ยังไม่ได้ใส่ API key ของ Gemini (ไปที่ ⚙ ตั้งค่า)');
     model = model || this.defaultModel;
     const base64 = await blobToBase64(image);
+    const mimeType = image.type || 'image/jpeg';
     const url = `${API}/models/${encodeURIComponent(model)}:generateContent`;
-    let thinkingLevel = (speed || this.defaultSpeed) === 'fast' ? this.models.find((m) => m.id === model)?.fast || 'low' : null;
-    let withSchema = true;
-    const call = () =>
-      fetchJson(
-        url,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify(this.buildRequest(base64, image.type || 'image/jpeg', { withSchema, thinkingLevel })),
-        },
-        { signal, retries: 2, timeoutMs: 90_000 },
-      );
+    const ctx = {
+      thinkingLevel: (speed || this.defaultSpeed) === 'fast' ? this.models.find((m) => m.id === model)?.fast || 'low' : null,
+    };
 
-    let data;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        data = await call();
-        break;
-      } catch (err) {
-        // รุ่นไม่รับการตั้งค่าบางอย่าง → ตัดออกแล้วลองใหม่ (ไม่เสียรอบลองซ้ำของเน็ต)
-        const bad400 = err instanceof ApiError && err.status === 400 && attempt < 2;
-        if (bad400 && thinkingLevel && /think/i.test(err.message)) thinkingLevel = null;
-        else if (bad400 && withSchema && /schema/i.test(err.message)) withSchema = false;
-        else throw friendlyError(err);
-      }
-    }
+    const readBlock = async (blockIndex) => {
+      const data = await callGemini(url, apiKey, signal, () => this.buildRequest(base64, mimeType, blockIndex, ctx), ctx);
+      const text = extractText(data);
+      const rows = parseBlockText(text);
+      if (!rows.some(Boolean)) throw new Error(`AI ตอบช่อง ${blockIndex + 1} ไม่ตรงรูปแบบ ลองอ่านใหม่`);
+      return { rows };
+    };
 
-    const candidate = data?.candidates?.[0];
-    const text = candidate?.content?.parts?.filter((p) => p.text && !p.thought).map((p) => p.text).join('');
-    if (!text) {
-      const reason = candidate?.finishReason || data?.promptFeedback?.blockReason || 'ไม่มีคำตอบ';
-      throw new Error(`AI ไม่ตอบ (${reason})`);
-    }
-    try {
-      return parseSheetJson(text);
-    } catch {
-      throw new Error('AI ตอบกลับมาในรูปแบบที่อ่านไม่ได้ ลองอ่านใหม่อีกครั้ง');
-    }
+    const blocks = await Promise.all(Array.from({ length: BLOCK_COUNT }, (_, i) => readBlock(i)));
+    return { blocks };
   },
 
   /** เช็กว่า key ใช้ได้ไหม (ไม่เสียเงิน — แค่ขอรายชื่อรุ่น) */
@@ -104,6 +77,37 @@ export const geminiReader = {
     }
   },
 };
+
+/** เรียก API 1 ครั้ง — ถ้ารุ่นไม่รับการตั้ง thinking ให้ตัดออกแล้วลองใหม่ */
+async function callGemini(url, apiKey, signal, makeBody, ctx) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchJson(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify(makeBody()),
+        },
+        { signal, retries: 2, timeoutMs: 90_000 },
+      );
+    } catch (err) {
+      const bad400 = err instanceof ApiError && err.status === 400 && attempt < 1;
+      if (bad400 && ctx.thinkingLevel && /think/i.test(err.message)) ctx.thinkingLevel = null;
+      else throw friendlyError(err);
+    }
+  }
+}
+
+function extractText(data) {
+  const candidate = data?.candidates?.[0];
+  const text = candidate?.content?.parts?.filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+  if (!text) {
+    const reason = candidate?.finishReason || data?.promptFeedback?.blockReason || 'ไม่มีคำตอบ';
+    throw new Error(`AI ไม่ตอบ (${reason})`);
+  }
+  return text;
+}
 
 function friendlyError(err) {
   if (!(err instanceof ApiError)) return err;

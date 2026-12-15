@@ -26,7 +26,7 @@ export const IMAGE_MAX_SIDE = 2000;
 export const IMAGE_QUALITY = 0.85;
 
 /** จำนวนรูปที่อ่านพร้อมกันตอนอัปโหลดหลายรูป */
-export const READ_CONCURRENCY = 4;
+export const READ_CONCURRENCY = 3; // แต่ละรูปยิง 3 คำขอ (ทีละช่อง) → พร้อมกันสูงสุด 9 คำขอ
 
 /** ตัวอ่านเริ่มต้น (ดูรายชื่อใน js/readers/registry.js) */
 export const DEFAULT_READER_ID = 'manual';

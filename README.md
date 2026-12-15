@@ -56,7 +56,7 @@ js/
     settings.js         การตั้งค่า (localStorage) — API key ในอนาคตเก็บที่นี่
   readers/              ★ จุดเสียบ AI (ดู readers/README.md)
     registry.js         รายชื่อตัวอ่าน
-    sheet-prompt.js     คำสั่ง + JSON schema ที่ส่งให้ AI (ใช้ร่วมทุกเจ้า)
+    sheet-prompt.js     คำสั่งที่ส่งให้ AI (อ่านทีละช่อง) + ตัวแปลงคำตอบ (ใช้ร่วมทุกเจ้า)
     gemini-reader.js    Gemini
     http.js             เรียก API + ลองซ้ำอัตโนมัติ
     manual-reader.js    กรอกเอง (ค่าเริ่มต้น)

@@ -50,25 +50,49 @@ test('ส่งออก: แถวรวมและรวมทั้งแผ
 });
 
 // ---------- ตัวแปลงคำตอบ AI ----------
-import { parseSheetJson } from '../js/readers/sheet-prompt.js';
+import { parseBlockText, blockPrompt } from '../js/readers/sheet-prompt.js';
 import { countUnsure } from '../js/models/sheet.js';
 
-test('parseSheetJson: วางตามเลขแถว, ทำความสะอาดค่า, เก็บ unsure', () => {
-  const text = '```json\n' + JSON.stringify({
-    blocks: [
-      { rows: [{ row: 1, num: '875', b: '120', t: '120', l: '' }, { row: 3, num: '57', b: '60', t: '', l: '6O', unsure: ['b'] }] },
-      { rows: [] },
-      { rows: [{ row: 28, num: '86', b: '24', t: '', l: '24' }] },
-    ],
-  }) + '\n```';
-  const { blocks } = parseSheetJson(text);
-  const norm = normalizeBlocks(blocks);
-  assert.deepEqual(norm[0].rows[0], { num: '875', b: '120', t: '120', l: '' });
-  assert.equal(norm[0].rows[1].num, '');
-  assert.equal(norm[0].rows[2].l, '6');               // 'O' ถูกตัด
-  assert.deepEqual(norm[0].rows[2].unsure.sort(), ['b', 'l']); // และถูกทำเครื่องหมายไม่แน่ใจ
-  assert.equal(norm[2].rows[27].num, '86');
-  const s = createSheet(); s.blocks = norm;
+test('parseBlockText: บรรทัดละแถว, ช่องว่าง, ?, ตัวแปลก, บรรทัดขยะ', () => {
+  const text = [
+    'Here is the block:',
+    '```',
+    '1,137,100,100,',
+    '2,37,100,,100',
+    '4,58?,240,,24O',
+    '7,02,24,,24',
+    '12,,,,',
+    '28,55,60,,60',
+    '40,1,1,1,1',
+    '```',
+  ].join('\n');
+  const rows = parseBlockText(text);
+  assert.equal(rows.length, 35);
+  assert.deepEqual(rows[0], { num: '137', b: '100', t: '100', l: '', unsure: [] });
+  assert.equal(rows[2], null);
+  assert.deepEqual(rows[3], { num: '58', b: '240', t: '', l: '24', unsure: ['num', 'l'] });
+  assert.equal(rows[6].num, '02');
+  assert.deepEqual(rows[11], { num: '', b: '', t: '', l: '', unsure: [] });
+  assert.equal(rows[27].l, '60');
+
+  const s = createSheet();
+  s.blocks = normalizeBlocks([{ rows }, { rows: [] }, { rows: [] }]);
   assert.equal(countUnsure(s), 2);
-  assert.equal(sheetTotals(s).total, 240 + 66 + 48);
+  assert.equal(sheetTotals(s).total, 200 + 200 + 264 + 48 + 120);
+});
+
+test('blockPrompt: แต่ละช่องบอกตำแหน่งต่างกัน และสั่งไม่สนหัวกระดาษ', () => {
+  assert.match(blockPrompt(0), /LEFT/);
+  assert.match(blockPrompt(1), /MIDDLE/);
+  assert.match(blockPrompt(2), /RIGHT/);
+  assert.match(blockPrompt(0), /Ignore everything above the table/);
+});
+
+test('รูปตัวอย่างจริง (ถอดด้วยตาคน): รวมช่อง 2904 / 2316 / 4200 รวมทั้งแผ่น 9420', async () => {
+  const { readFileSync } = await import('node:fs');
+  const text = readFileSync(new URL('./fixtures/sheet-2-expected.txt', import.meta.url), 'utf8');
+  const parts = text.split(/^\[(?:LEFT|MIDDLE|RIGHT)\]$/m).slice(1);
+  const s = createSheet();
+  s.blocks = normalizeBlocks(parts.map((p) => ({ rows: parseBlockText(p) })));
+  assert.deepEqual(sheetTotals(s), { blocks: [2904, 2316, 4200], total: 9420 });
 });
