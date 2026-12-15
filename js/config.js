@@ -29,7 +29,10 @@ export const IMAGE_MAX_SIDE = 2000;
 export const IMAGE_QUALITY = 0.85;
 
 /** จำนวนรูปที่อ่านพร้อมกันตอนอัปโหลดหลายรูป */
-export const READ_CONCURRENCY = 3; // แต่ละรูปยิง 3 คำขอ (ทีละช่อง) → พร้อมกันสูงสุด 9 คำขอ
+export const READ_CONCURRENCY = 2;
+
+/** จำนวนคำขอไป AI ที่ยิงพร้อมกันได้สูงสุด ทั้งแอป (กันโดนโควตารายนาที) */
+export const API_MAX_PARALLEL = 4;
 
 /** ตัวอ่านเริ่มต้น (ดูรายชื่อใน js/readers/registry.js) */
 export const DEFAULT_READER_ID = 'manual';

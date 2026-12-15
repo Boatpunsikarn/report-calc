@@ -109,3 +109,31 @@ test('แผ่น 4 ช่อง: รวม 4 ช่อง, แผ่นเก�
   const old = { ...s, blockCount: undefined };
   assert.deepEqual(sheetTotals(old), { blocks: [10, 0, 0], total: 10 }); // ช่อง 4 ไม่นับเมื่อเป็นแผ่น 3 ช่อง
 });
+
+// ---------- โควตา / โหมดคำขอเดียว ----------
+import { quotaKind, retryDelayMs } from '../js/readers/http.js';
+import { parseSheetText, sheetPrompt } from '../js/readers/sheet-prompt.js';
+
+test('แยกโควตารายวัน/รายนาที และอ่าน retryDelay', () => {
+  const daily = { error: { message: 'Quota exceeded', details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }, { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '40s' }] } };
+  const minute = { error: { message: 'Quota exceeded', details: [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }, { retryDelay: '12.5s' }] } };
+  assert.equal(quotaKind(daily), 'daily');
+  assert.equal(quotaKind(minute), 'minute');
+  assert.equal(quotaKind({ error: { message: 'x' } }), null);
+  assert.equal(retryDelayMs(minute), 13000);
+  assert.equal(retryDelayMs({ error: {} }, { headers: { get: () => '3' } }), 3000);
+});
+
+test('โหมดคำขอเดียว: แปลงคำตอบทั้งแผ่น (ตรงกับรูปตัวอย่าง)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const text = readFileSync(new URL('./fixtures/sheet-2-expected.txt', import.meta.url), 'utf8');
+  const parts = text.split(/^\[(?:LEFT|MIDDLE|RIGHT)\]$/m).slice(1);
+  const answer = 'BLOCKS=3\n' + parts.map((p, b) => p.trim().split('\n').map((l) => `${b + 1},${l}`).join('\n')).join('\n');
+  const r = parseSheetText(answer);
+  assert.equal(r.blockCount, 3);
+  const s = createSheet();
+  s.blocks = normalizeBlocks(r.blocks);
+  assert.deepEqual(sheetTotals(s), { blocks: [2904, 2316, 4200], total: 9420 });
+  assert.match(sheetPrompt(), /BLOCKS=3 or BLOCKS=4/);
+  assert.doesNotMatch(sheetPrompt(4), /BLOCKS=/);
+});

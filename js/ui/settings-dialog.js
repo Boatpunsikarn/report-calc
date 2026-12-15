@@ -127,6 +127,19 @@ export function mountSettingsDialog() {
       ),
     );
 
+    const reqModes = settings.get('requestModes') || {};
+    const requestSelect =
+      reader.requestModes &&
+      h(
+        'select',
+        {
+          class: 'text-input',
+          onchange: (e) => settings.set('requestModes', { ...settings.get('requestModes'), [reader.id]: e.target.value }),
+        },
+        reader.requestModes.map((m) =>
+          h('option', { value: m.id, selected: (reqModes[reader.id] || reader.defaultRequestMode) === m.id }, m.name),
+        ),
+      );
     const speeds = settings.get('speeds') || {};
     const speedSelect =
       reader.speedModes &&
@@ -159,6 +172,15 @@ export function mountSettingsDialog() {
       speedSelect && h('label', { class: 'field-label' }, 'ความเร็ว'),
       speedSelect,
       speedSelect && h('p', { class: 'hint' }, '"เร็ว" ให้ AI คิดน้อยลง ตอบไวกว่า ถ้าอ่านผิดเยอะค่อยลอง "ละเอียด"'),
+      requestSelect && h('label', { class: 'field-label' }, 'วิธีส่งรูป'),
+      requestSelect,
+      requestSelect &&
+        h(
+          'p',
+          { class: 'hint' },
+          'key ฟรีมีโควตาจำกัดต่อนาที/ต่อวัน (นับรวมทุก key ในโปรเจกต์เดียวกัน เปลี่ยน key ไม่ช่วย) · ผูกบัตรแล้วโควตาเพิ่มทันที ค่อยเปลี่ยนเป็นโหมด "เร็ว" · ',
+          h('a', { href: 'https://ai.google.dev/gemini-api/docs/rate-limits', target: '_blank', rel: 'noopener' }, 'อ่านเรื่องโควตา'),
+        ),
     );
   }
 

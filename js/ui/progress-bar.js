@@ -6,6 +6,7 @@
 import { $ } from './dom.js';
 import { readEvents } from '../services/read-service.js';
 import { formatDuration } from './time.js';
+import { cooldownLeft } from '../readers/http.js';
 
 export function mountProgressBar() {
   const root = $('#progress');
@@ -25,6 +26,8 @@ export function mountProgressBar() {
       text += ` · เหลือประมาณ ${formatDuration(eta)}`;
     }
     if (p.failed) text += ` · ผิดพลาด ${p.failed}`;
+    const cool = cooldownLeft();
+    if (cool > 0) text += ` · ⏳ ติดโควตารายนาที รอ ${formatDuration(cool)} แล้วอ่านต่อเอง`;
     label.textContent = text;
     fill.style.width = Math.max(pct, 2) + '%';
   }

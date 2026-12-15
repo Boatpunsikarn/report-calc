@@ -4,6 +4,7 @@
 
 import { store } from '../services/sheet-store.js';
 import { importImages, readSheets, isBusy, MissingKeyError } from '../services/read-service.js';
+import { StopAllError } from '../readers/errors.js';
 import { openSettings } from './settings-dialog.js';
 import { toast } from './toast.js';
 
@@ -43,6 +44,11 @@ function handleError(err, prefix) {
   if (err instanceof MissingKeyError) {
     toast(`${prefix ? prefix + ' — ' : ''}ใส่ API key ก่อน แล้วกด "อ่านที่ค้าง"`, 'warn', 6000);
     openSettings();
+    return;
+  }
+  if (err instanceof StopAllError) {
+    const left = store.sheets.filter((s) => s.status === 'pending').length;
+    toast(`${prefix ? prefix + ' — ' : ''}หยุดอ่าน: ${err.message}${left ? ` (ค้าง ${left} แผ่น กด "อ่านที่ค้าง" ทีหลังได้)` : ''}`, 'error', 12000);
     return;
   }
   console.error(err);
