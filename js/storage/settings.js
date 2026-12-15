@@ -10,6 +10,7 @@ const KEY = 'report-calc:settings';
 const DEFAULTS = {
   readerId: DEFAULT_READER_ID,
   selectedSheetId: null,
+  blockMode: 'auto', // จำนวนช่องในกระดาษ: 'auto' (ให้ AI นับ) | '3' | '4'
   hideImage: false, // ซ่อนรูปข้างตาราง
   blockView: 'all', // 'all' | '0' | '1' | '2' — ดูทีละช่องบนจอเล็ก
   apiKeys: {}, // { [readerId]: 'key' } — API key ของ AI แต่ละเจ้า (อยู่ในเครื่องนี้เท่านั้น)

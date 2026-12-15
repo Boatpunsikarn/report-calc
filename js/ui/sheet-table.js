@@ -8,6 +8,7 @@
 import { h } from './dom.js';
 import { LABEL_FIELD, AMOUNT_FIELDS, ROWS_PER_BLOCK } from '../config.js';
 import { sheetTotals, isInvalidAmount, formatNumber } from '../core/calc.js';
+import { blockCountOf } from '../models/sheet.js';
 
 const FIELDS = [LABEL_FIELD, ...AMOUNT_FIELDS];
 
@@ -18,7 +19,7 @@ const FIELDS = [LABEL_FIELD, ...AMOUNT_FIELDS];
  * @returns {{ el: HTMLElement, refreshTotals: () => void, refreshValues: () => void, setView: (v:string)=>void }}
  */
 export function createSheetTable(sheet, { onCell, onConfirm }) {
-  const blockCount = sheet.blocks.length;
+  const blockCount = blockCountOf(sheet); // 3 หรือ 4 ช่อง ตามแผ่น
 
   // ---------- หัวตาราง ----------
   const groupRow = h('tr', {}, h('th', { class: 'col-idx', rowspan: 2 }, 'ลำดับ'));
@@ -73,6 +74,14 @@ export function createSheetTable(sheet, { onCell, onConfirm }) {
   );
 
   const inputs = [...table.querySelectorAll('input')];
+  // ทุกเซลล์ของแต่ละช่องมี class b0, b1, … ไว้ซ่อนตอนดูทีละช่อง
+  const blockCells = Array.from({ length: blockCount }, (_, b) => [...table.querySelectorAll(`.b${b}`)]);
+
+  function setView(v) {
+    const only = v === 'all' || Number(v) >= blockCount ? null : Number(v);
+    blockCells.forEach((cells, b) => cells.forEach((c) => c.classList.toggle('off', only !== null && b !== only)));
+    table.dataset.view = only === null ? 'all' : String(only);
+  }
   const inputAt = (b, r, k) => table.querySelector(`input[data-b="${b}"][data-r="${r}"][data-k="${k}"]`);
 
   function refreshValues() {
@@ -165,6 +174,6 @@ export function createSheetTable(sheet, { onCell, onConfirm }) {
     refreshTotals,
     refreshValues,
     refreshUnsure: () => inputs.forEach(markUnsure),
-    setView: (v) => (table.dataset.view = v),
+    setView,
   };
 }

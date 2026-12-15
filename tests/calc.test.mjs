@@ -31,9 +31,9 @@ test('รวมทั้งแผ่น = ช่อง 1 + 2 + 3', () => {
   assert.deepEqual(sheetTotals(s), { blocks: [10, 20.5, 0.3], total: 30.8 });
 });
 
-test('normalizeBlocks เติมให้ครบ 3 ช่อง x 35 แถว และตัดส่วนเกิน', () => {
+test('normalizeBlocks เติมให้ครบ 4 ช่อง x 35 แถว และตัดส่วนเกิน', () => {
   const b = normalizeBlocks([[{ num: 4, b: 12 }], { rows: Array(50).fill({ b: '1' }) }]);
-  assert.equal(b.length, 3);
+  assert.equal(b.length, 4);
   assert.ok(b.every((x) => x.rows.length === 35));
   assert.deepEqual(b[0].rows[0], { num: '4', b: '12', t: '', l: '' });
   assert.equal(blockTotal(b[1]), 35);
@@ -82,9 +82,12 @@ test('parseBlockText: บรรทัดละแถว, ช่องว่า�
 });
 
 test('blockPrompt: แต่ละช่องบอกตำแหน่งต่างกัน และสั่งไม่สนหัวกระดาษ', () => {
-  assert.match(blockPrompt(0), /LEFT/);
-  assert.match(blockPrompt(1), /MIDDLE/);
-  assert.match(blockPrompt(2), /RIGHT/);
+  assert.match(blockPrompt(0), /leftmost/);
+  assert.match(blockPrompt(1, 3), /2nd block/);
+  assert.match(blockPrompt(2, 3), /rightmost/);
+  assert.doesNotMatch(blockPrompt(2), /NONE/);
+  assert.match(blockPrompt(3), /NONE/);
+  assert.doesNotMatch(blockPrompt(3, 4), /NONE/);
   assert.match(blockPrompt(0), /Ignore everything above the table/);
 });
 
@@ -95,4 +98,14 @@ test('รูปตัวอย่างจริง (ถอดด้วยตา
   const s = createSheet();
   s.blocks = normalizeBlocks(parts.map((p) => ({ rows: parseBlockText(p) })));
   assert.deepEqual(sheetTotals(s), { blocks: [2904, 2316, 4200], total: 9420 });
+});
+
+test('แผ่น 4 ช่อง: รวม 4 ช่อง, แผ่นเก่าไม่มี blockCount = 3 ช่อง, ส่งออกกว้าง 17 คอลัมน์', () => {
+  const s = createSheet({ blockCount: 4 });
+  s.blocks[0].rows[0].b = '10';
+  s.blocks[3].rows[0].l = '5';
+  assert.deepEqual(sheetTotals(s), { blocks: [10, 0, 0, 5], total: 15 });
+  assert.ok(sheetToGrid(s).rows.every((r) => r.length === 17));
+  const old = { ...s, blockCount: undefined };
+  assert.deepEqual(sheetTotals(old), { blocks: [10, 0, 0], total: 10 }); // ช่อง 4 ไม่นับเมื่อเป็นแผ่น 3 ช่อง
 });

@@ -5,8 +5,11 @@
 
 export const APP_NAME = 'คิดเลขจากตาราง';
 
-/** จำนวนช่องใหญ่ (บล็อก) ต่อกระดาษ 1 แผ่น */
-export const BLOCK_COUNT = 3;
+/** จำนวนช่องใหญ่ (บล็อก) ต่อกระดาษ 1 แผ่น — แต่ละแผ่นเลือกได้ (ปกติ 3 บางแผ่นมี 4) */
+export const BLOCK_COUNT_OPTIONS = [3, 4];
+export const DEFAULT_BLOCK_COUNT = 3;
+/** เก็บข้อมูลเผื่อไว้สูงสุดกี่ช่อง */
+export const MAX_BLOCK_COUNT = Math.max(...BLOCK_COUNT_OPTIONS);
 
 /** จำนวนแถวต่อช่อง (กระดาษปกติมี 28 แถว เผื่อไว้ 35) */
 export const ROWS_PER_BLOCK = 35;

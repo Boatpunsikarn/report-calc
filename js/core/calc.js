@@ -3,11 +3,12 @@
 //
 // กติกา:
 //   - รวมช่อง  = บ. + ต. + ล. ทุกแถวในช่องนั้น (ช่องว่าง = 0)
-//   - รวมทั้งแผ่น = รวมช่อง 1 + 2 + 3
+//   - รวมทั้งแผ่น = รวมทุกช่องของแผ่น (1 + 2 + 3 หรือ + 4)
 //   - คอลัมน์ "เลข" ไม่เอามาคิด
 // ============================================================
 
 import { AMOUNT_FIELDS } from '../config.js';
+import { visibleBlocks } from '../models/sheet.js';
 
 const AMOUNT_KEYS = AMOUNT_FIELDS.map((f) => f.key);
 
@@ -35,7 +36,7 @@ export function blockTotal(block) {
 
 /** @returns {{ blocks: number[], total: number }} */
 export function sheetTotals(sheet) {
-  const blocks = sheet.blocks.map(blockTotal);
+  const blocks = visibleBlocks(sheet).map(blockTotal);
   const total = roundMoney(blocks.reduce((a, b) => a + b, 0));
   return { blocks, total };
 }

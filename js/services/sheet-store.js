@@ -12,7 +12,7 @@ import { Emitter, debounce } from '../core/events.js';
 import { sheetRepo } from '../storage/repository.js';
 import { settings } from '../storage/settings.js';
 import { createSheet } from '../models/sheet.js';
-import { SAVE_DEBOUNCE_MS } from '../config.js';
+import { SAVE_DEBOUNCE_MS, DEFAULT_BLOCK_COUNT } from '../config.js';
 
 class SheetStore extends Emitter {
   sheets = [];
@@ -46,7 +46,9 @@ class SheetStore extends Emitter {
   }
 
   async add(partial = {}) {
-    const sheet = createSheet({ name: partial.name || this.#nextName(), ...partial });
+    const mode = settings.get('blockMode'); // 'auto' | '3' | '4'
+    const blockCount = mode === 'auto' ? DEFAULT_BLOCK_COUNT : Number(mode) || DEFAULT_BLOCK_COUNT;
+    const sheet = createSheet({ blockCount, ...partial, name: partial.name || this.#nextName() });
     this.sheets.push(sheet);
     await sheetRepo.save(sheet);
     this.emit('list');
@@ -105,7 +107,7 @@ class SheetStore extends Emitter {
     if (!sheet) return;
     Object.assign(sheet, patch);
     this.#touch(sheet);
-    if ('blocks' in patch) this.emit('sheet', sheet);
+    if ('blocks' in patch || 'blockCount' in patch) this.emit('sheet', sheet);
     this.emit('list');
   }
 

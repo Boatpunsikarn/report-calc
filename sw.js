@@ -3,7 +3,7 @@
 // ใช้แบบ "เน็ตก่อน แคชสำรอง" → แก้โค้ดแล้วผู้ใช้ได้ของใหม่ทันทีเมื่อออนไลน์
 // ============================================================
 
-const CACHE = 'report-calc-v4';
+const CACHE = 'report-calc-v5';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './css/style.css', './js/app.js'])));

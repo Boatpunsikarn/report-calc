@@ -46,6 +46,17 @@ export function mountSettingsDialog() {
       h('h3', {}, 'วิธีอ่านรูป'),
       h('div', { class: 'reader-list' }, options),
       reader.needsApiKey && aiSection(reader),
+      h('h3', {}, 'จำนวนช่องในกระดาษ'),
+      h(
+        'select',
+        { class: 'text-input', onchange: (e) => settings.set('blockMode', e.target.value) },
+        [
+          ['auto', 'อัตโนมัติ — ให้ AI นับเอง (3 หรือ 4 ช่อง)'],
+          ['3', '3 ช่องทุกแผ่น'],
+          ['4', '4 ช่องทุกแผ่น'],
+        ].map(([v, label]) => h('option', { value: v, selected: settings.get('blockMode') === v }, label)),
+      ),
+      h('p', { class: 'hint' }, 'ถ้ารู้แน่ว่าเป็นแบบไหน เลือก 3 หรือ 4 จะแม่นกว่าและประหยัดกว่า · แผ่นไหนผิด กดเปลี่ยน "3 ช่อง / 4 ช่อง" ข้างชื่อแผ่นได้'),
       h('h3', {}, 'ข้อมูล'),
       h('p', { class: 'hint' }, `เก็บไว้ในเบราว์เซอร์เครื่องนี้ ${store.sheets.length} แผ่น (ไม่ได้ส่งขึ้นเซิร์ฟเวอร์)`),
       h(

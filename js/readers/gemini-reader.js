@@ -1,14 +1,15 @@
 // ============================================================
 // readers/gemini-reader.js — อ่านรูปด้วย Google Gemini
 // เรียก API ตรงจากเบราว์เซอร์ด้วย API key ของผู้ใช้เอง (key อยู่ในเครื่อง ไม่อยู่ในโค้ด)
-// ยิง 3 คำขอพร้อมกัน (ช่องซ้าย / กลาง / ขวา) แล้วรวมเป็นแผ่นเดียว
+// ยิงคำขอพร้อมกัน ช่องละ 1 คำขอ (3 หรือ 4 ช่อง) แล้วรวมเป็นแผ่นเดียว
+// ไม่รู้จำนวนช่อง → ถาม 4 ช่อง ช่องที่ 4 ตอบ NONE ได้ = กระดาษ 3 ช่อง
 // เอกสาร: https://ai.google.dev/gemini-api/docs
 // ============================================================
 
-import { blockPrompt, parseBlockText } from './sheet-prompt.js';
+import { blockPrompt, parseBlockText, isNoneAnswer } from './sheet-prompt.js';
 import { fetchJson, ApiError } from './http.js';
 import { blobToBase64 } from '../core/image.js';
-import { BLOCK_COUNT } from '../config.js';
+import { MAX_BLOCK_COUNT, DEFAULT_BLOCK_COUNT } from '../config.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -36,35 +37,39 @@ export const geminiReader = {
   defaultSpeed: 'fast',
 
   /** สร้าง body ของคำขอ 1 ช่อง (แยกออกมาให้ทดสอบได้) */
-  buildRequest(base64, mimeType, blockIndex, { thinkingLevel = null } = {}) {
+  buildRequest(base64, mimeType, blockIndex, { thinkingLevel = null, blockCount = null } = {}) {
     const generationConfig = { responseMimeType: 'text/plain', maxOutputTokens: 4096 };
     if (thinkingLevel) generationConfig.thinkingConfig = { thinkingLevel };
     return {
-      contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: base64 } }, { text: blockPrompt(blockIndex) }] }],
+      contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: base64 } }, { text: blockPrompt(blockIndex, blockCount) }] }],
       generationConfig,
     };
   },
 
-  async read(image, { apiKey, model, speed, signal } = {}) {
+  async read(image, { apiKey, model, speed, blockCount = null, signal } = {}) {
     if (!apiKey) throw new Error('ยังไม่ได้ใส่ API key ของ Gemini (ไปที่ ⚙ ตั้งค่า)');
     model = model || this.defaultModel;
     const base64 = await blobToBase64(image);
     const mimeType = image.type || 'image/jpeg';
     const url = `${API}/models/${encodeURIComponent(model)}:generateContent`;
     const ctx = {
+      blockCount,
       thinkingLevel: (speed || this.defaultSpeed) === 'fast' ? this.models.find((m) => m.id === model)?.fast || 'low' : null,
     };
 
     const readBlock = async (blockIndex) => {
       const data = await callGemini(url, apiKey, signal, () => this.buildRequest(base64, mimeType, blockIndex, ctx), ctx);
       const text = extractText(data);
+      if (!blockCount && blockIndex >= DEFAULT_BLOCK_COUNT && isNoneAnswer(text)) return null; // ไม่มีช่องนี้
       const rows = parseBlockText(text);
+      if (!blockCount && blockIndex >= DEFAULT_BLOCK_COUNT && !rows.some((r) => r && (r.num || r.b || r.t || r.l))) return null;
       if (!rows.some(Boolean)) throw new Error(`AI ตอบช่อง ${blockIndex + 1} ไม่ตรงรูปแบบ ลองอ่านใหม่`);
       return { rows };
     };
 
-    const blocks = await Promise.all(Array.from({ length: BLOCK_COUNT }, (_, i) => readBlock(i)));
-    return { blocks };
+    const blocks = await Promise.all(Array.from({ length: blockCount || MAX_BLOCK_COUNT }, (_, i) => readBlock(i)));
+    const found = blocks.findLastIndex(Boolean) + 1;
+    return { blocks: blocks.map((b) => b || { rows: [] }), blockCount: blockCount || Math.max(DEFAULT_BLOCK_COUNT, found) };
   },
 
   /** เช็กว่า key ใช้ได้ไหม (ไม่เสียเงิน — แค่ขอรายชื่อรุ่น) */

@@ -11,14 +11,14 @@ import { isBusy } from '../services/read-service.js';
 import { readWithFeedback } from './read-actions.js';
 import { settings } from '../storage/settings.js';
 import { sheetTotals, formatNumber } from '../core/calc.js';
-import { createEmptyBlocks, isSheetEmpty, countUnsure } from '../models/sheet.js';
+import { createEmptyBlocks, isSheetEmpty, countUnsure, blockCountOf } from '../models/sheet.js';
 import { createSheetTable } from './sheet-table.js';
 import { createImagePanel } from './image-panel.js';
 import { forgetImage } from './image-urls.js';
 import { STATUS_TEXT } from './sheet-list.js';
 import { toast } from './toast.js';
 import { formatDuration } from './time.js';
-import { BLOCK_COUNT } from '../config.js';
+import { BLOCK_COUNT_OPTIONS } from '../config.js';
 
 export function mountSheetEditor({ onEmptyAction }) {
   const root = $('#editor');
@@ -44,13 +44,15 @@ export function mountSheetEditor({ onEmptyAction }) {
       onchange: (e) => store.update(sheet.id, { name: e.target.value.trim() || sheet.name }),
     });
     const statusEl = h('span', { class: 'badge' });
-    const totalsEl = h('div', { class: 'totals' });
+    const blockCount = blockCountOf(sheet);
+    const totalsEl = h('div', { class: 'totals', style: `--blocks: ${blockCount}` });
     const unsureEl = h('div', { class: 'unsure-bar' });
 
     const head = h(
       'div',
       { class: 'editor-head' },
       nameInput,
+      blocksSwitch(sheet),
       statusEl,
       h(
         'div',
@@ -66,11 +68,11 @@ export function mountSheetEditor({ onEmptyAction }) {
       'div',
       { class: 'editor-body' + (sheet.imageId ? '' : ' no-image') },
       sheet.imageId && createImagePanel(sheet),
-      h('div', { class: 'table-panel' }, viewSwitch(table), h('div', { class: 'table-scroll' }, table.el)),
+      h('div', { class: 'table-panel' }, viewSwitch(table, blockCount), h('div', { class: 'table-scroll' }, table.el)),
     );
 
     root.replaceChildren(h('section', { class: 'editor' }, head, totalsEl, unsureEl, body));
-    current = { sheetId: sheet.id, table, totalsEl, statusEl, unsureEl };
+    current = { sheetId: sheet.id, table, totalsEl, statusEl, unsureEl, blockCount };
     refreshUnsure(sheet);
     refreshTotals(sheet);
     refreshStatus(sheet);
@@ -146,6 +148,7 @@ export function mountSheetEditor({ onEmptyAction }) {
   });
   store.on('sheet', (sheet) => {
     if (current?.sheetId !== sheet.id) return;
+    if (current.blockCount !== blockCountOf(sheet)) return render(); // จำนวนช่องเปลี่ยน → วาดตารางใหม่
     current.table.refreshValues();
     refreshTotals(sheet);
     refreshUnsure(sheet);
@@ -156,13 +159,33 @@ export function mountSheetEditor({ onEmptyAction }) {
   });
 }
 
-function viewSwitch(table) {
-  const options = [['all', 'ทั้งหมด'], ...Array.from({ length: BLOCK_COUNT }, (_, i) => [String(i), `ช่อง ${i + 1}`])];
+/** เลือกว่าแผ่นนี้มี 3 หรือ 4 ช่อง */
+function blocksSwitch(sheet) {
+  const current = blockCountOf(sheet);
+  const wrap = h('div', { class: 'view-switch blocks-switch', role: 'group', 'aria-label': 'จำนวนช่องของแผ่นนี้', title: 'กระดาษแผ่นนี้มีกี่ช่อง' });
+  wrap.append(
+    ...BLOCK_COUNT_OPTIONS.map((n) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'seg' + (n === current ? ' on' : ''),
+          onclick: () => n !== current && store.update(sheet.id, { blockCount: n }),
+        },
+        `${n} ช่อง`,
+      ),
+    ),
+  );
+  return wrap;
+}
+
+function viewSwitch(table, blockCount) {
+  const options = [['all', 'ทั้งหมด'], ...Array.from({ length: blockCount }, (_, i) => [String(i), `ช่อง ${i + 1}`])];
   const wrap = h('div', { class: 'view-switch', role: 'group', 'aria-label': 'เลือกช่องที่แสดง' });
   const buttons = options.map(([v, label]) =>
     h('button', {
       type: 'button',
-      class: 'seg' + (settings.get('blockView') === v ? ' on' : ''),
+      class: 'seg' + ((Number(settings.get('blockView')) < blockCount ? settings.get('blockView') : 'all') === v ? ' on' : ''),
       onclick: () => {
         settings.set('blockView', v);
         table.setView(v);

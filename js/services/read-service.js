@@ -34,6 +34,7 @@ export function currentReader() {
     apiKey: settings.get('apiKeys')?.[reader.id] || '',
     model: settings.get('models')?.[reader.id] || reader.defaultModel,
     speed: settings.get('speeds')?.[reader.id] || reader.defaultSpeed,
+    blockCount: settings.get('blockMode') === 'auto' ? null : Number(settings.get('blockMode')) || null, // null = ให้ AI นับเอง
   };
 }
 
@@ -76,7 +77,7 @@ export async function importImages(files) {
 
 /** อ่าน (หรืออ่านใหม่) แผ่นที่ระบุ — โยน MissingKeyError ถ้ายังไม่มี key */
 export async function readSheets(ids) {
-  const { reader, apiKey, model, speed } = currentReader();
+  const { reader, apiKey, model, speed, blockCount } = currentReader();
   if (reader.needsApiKey && !apiKey) throw new MissingKeyError(reader);
   const targets = ids.map((id) => store.get(id)).filter((s) => s && s.imageId);
   for (const s of targets) store.update(s.id, { status: 'pending', error: null });
@@ -87,8 +88,14 @@ export async function readSheets(ids) {
     try {
       const image = await imageRepo.get(sheet.imageId);
       if (!image) throw new Error('ไม่พบรูปของแผ่นนี้');
-      const result = await reader.read(image, { apiKey, model, speed });
-      store.update(sheet.id, { blocks: normalizeBlocks(result?.blocks), status: 'done', error: null, readMs: Date.now() - startedAt });
+      const result = await reader.read(image, { apiKey, model, speed, blockCount });
+      store.update(sheet.id, {
+        blocks: normalizeBlocks(result?.blocks),
+        ...(result?.blockCount ? { blockCount: result.blockCount } : {}),
+        status: 'done',
+        error: null,
+        readMs: Date.now() - startedAt,
+      });
     } catch (err) {
       store.update(sheet.id, { status: 'error', error: err?.message || String(err), readMs: Date.now() - startedAt });
       throw err;

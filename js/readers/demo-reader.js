@@ -3,7 +3,7 @@
 // (ทดสอบการอัปโหลดหลายรูป แถบความคืบหน้า การคำนวณ และการส่งออก)
 // ============================================================
 
-import { BLOCK_COUNT } from '../config.js';
+import { DEFAULT_BLOCK_COUNT } from '../config.js';
 
 const AMOUNTS = ['', '', '12', '20', '24', '30', '36', '40', '60', '120'];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -27,7 +27,8 @@ export const demoReader = {
     await new Promise((r) => setTimeout(r, 300 + Math.random() * 700)); // จำลองเวลาเรียก API
     if (signal?.aborted) throw new Error('ยกเลิกแล้ว');
     return {
-      blocks: Array.from({ length: BLOCK_COUNT }, () => ({
+      blockCount: DEFAULT_BLOCK_COUNT,
+      blocks: Array.from({ length: DEFAULT_BLOCK_COUNT }, () => ({
         rows: Array.from({ length: 28 }, randomRow),
       })),
     };

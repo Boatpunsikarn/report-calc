@@ -5,6 +5,7 @@
 
 import { LABEL_FIELD, AMOUNT_FIELDS, ROWS_PER_BLOCK } from '../config.js';
 import { sheetTotals, isInvalidAmount, parseAmount } from '../core/calc.js';
+import { visibleBlocks } from '../models/sheet.js';
 
 /**
  * เซลล์: string = ข้อความ, number = ตัวเลข, null = ว่าง
@@ -12,7 +13,8 @@ import { sheetTotals, isInvalidAmount, parseAmount } from '../core/calc.js';
  */
 export function sheetToGrid(sheet) {
   const totals = sheetTotals(sheet);
-  const width = 1 + sheet.blocks.length * (1 + AMOUNT_FIELDS.length);
+  const blocks = visibleBlocks(sheet);
+  const width = 1 + blocks.length * (1 + AMOUNT_FIELDS.length);
   const rows = [];
   const boldRows = [];
 
@@ -21,17 +23,17 @@ export function sheetToGrid(sheet) {
 
   boldRows.push(rows.length);
   const groupRow = [null];
-  sheet.blocks.forEach((_, i) => groupRow.push(`ช่อง ${i + 1}`, ...Array(AMOUNT_FIELDS.length).fill(null)));
+  blocks.forEach((_, i) => groupRow.push(`ช่อง ${i + 1}`, ...Array(AMOUNT_FIELDS.length).fill(null)));
   rows.push(groupRow);
 
   boldRows.push(rows.length);
   const header = ['ลำดับ'];
-  sheet.blocks.forEach(() => header.push(LABEL_FIELD.label, ...AMOUNT_FIELDS.map((f) => f.label)));
+  blocks.forEach(() => header.push(LABEL_FIELD.label, ...AMOUNT_FIELDS.map((f) => f.label)));
   rows.push(header);
 
   for (let r = 0; r < ROWS_PER_BLOCK; r++) {
     const line = [r + 1];
-    for (const block of sheet.blocks) {
+    for (const block of blocks) {
       const row = block.rows[r];
       line.push(row[LABEL_FIELD.key] || null); // เลขเก็บเป็นข้อความ (กันเลข 0 นำหน้าหาย)
       for (const f of AMOUNT_FIELDS) line.push(amountCell(row[f.key]));

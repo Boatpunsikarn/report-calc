@@ -121,7 +121,7 @@ button { font: inherit; color: inherit; }
 .badge-pending, .badge-reading { background: #fff4e0; color: var(--warn); }
 
 /* ยอดรวม */
-.totals { display: grid; grid-template-columns: repeat(3, 1fr) 1.3fr; gap: 10px; margin-bottom: 14px; }
+.totals { display: grid; grid-template-columns: repeat(var(--blocks, 3), 1fr) 1.3fr; gap: 10px; margin-bottom: 14px; }
 .total-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
 .total-label { font-size: 13px; color: var(--muted); }
 .total-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -136,6 +136,8 @@ button { font: inherit; color: inherit; }
   background: #fff4e0; border: 1px solid #f0c27a; color: #7a4600; font-size: 14px;
 }
 .unsure-bar .btn { margin-left: auto; }
+.blocks-switch { margin-left: 4px; }
+.blocks-switch .seg { padding: 4px 10px; }
 
 /* รูป + ตาราง */
 .editor-body { display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; gap: 14px; align-items: start; }
@@ -195,9 +197,7 @@ button { font: inherit; color: inherit; }
 .sheet-table tfoot th { text-align: center; color: var(--ink); z-index: 2; }
 
 /* ดูทีละช่อง */
-.sheet-table[data-view='0'] :is(.b1, .b2),
-.sheet-table[data-view='1'] :is(.b0, .b2),
-.sheet-table[data-view='2'] :is(.b0, .b1) { display: none; }
+.sheet-table .off { display: none; }
 
 /* ---------- ว่าง ---------- */
 .empty {
@@ -256,7 +256,7 @@ button { font: inherit; color: inherit; }
   .editor-body { grid-template-columns: 1fr; }
   .image-panel { position: static; }
   .image-frame { max-height: 45vh; }
-  .totals { grid-template-columns: repeat(3, 1fr); }
+  .totals { grid-template-columns: repeat(var(--blocks, 3), 1fr); }
   .total-card.grand { grid-column: 1 / -1; }
   .table-scroll { max-height: 78vh; }
 }
@@ -267,5 +267,6 @@ button { font: inherit; color: inherit; }
   .actions .label { display: none; }
   .actions .btn { padding: 0 12px; }
   .total-value { font-size: 18px; }
+  .totals[style*='--blocks: 4'] { grid-template-columns: repeat(2, 1fr); }
   .editor-actions { margin-left: 0; width: 100%; }
 }

@@ -8,28 +8,41 @@
 // รูปแบบคำตอบ: บรรทัดละแถว "แถว,เลข,บ,ต,ล" (สั้นกว่า JSON มาก = เร็วกว่า)
 // ============================================================
 
-import { BLOCK_COUNT, ROWS_PER_BLOCK } from '../config.js';
+import { ROWS_PER_BLOCK, BLOCK_COUNT_OPTIONS } from '../config.js';
 
-const BLOCK_NAMES = ['LEFT', 'MIDDLE', 'RIGHT'];
-const BLOCK_WHERE = [
-  'the 4 columns immediately to the right of the printed row numbers (1, 2, 3 …) on the far left',
-  'the 4 columns in the middle of the table',
-  'the 4 columns on the right side of the table',
-];
+const MIN_BLOCKS = Math.min(...BLOCK_COUNT_OPTIONS);
 
-/** คำสั่งสำหรับอ่านช่องที่ blockIndex (0 = ซ้าย) */
-export function blockPrompt(blockIndex) {
+const ORDINALS = ['1st', '2nd', '3rd', '4th'];
+
+/**
+ * คำสั่งสำหรับอ่านช่องที่ blockIndex (0 = ซ้ายสุด)
+ * @param {number} blockIndex
+ * @param {number|null} blockCount  3 / 4 ถ้ารู้แน่ · null = ไม่รู้ (ให้ AI ตอบ NONE ถ้าไม่มีช่องนี้)
+ */
+export function blockPrompt(blockIndex, blockCount = null) {
+  const layout = blockCount
+    ? `The table has ${blockCount} blocks side by side.`
+    : 'The table has 3 or 4 blocks side by side (count the groups of "บ. ต. ล." headers).';
+  const where =
+    blockIndex === 0
+      ? 'the leftmost block: the 4 columns immediately to the right of the printed row numbers (1, 2, 3 …)'
+      : `the ${ORDINALS[blockIndex]} block counting from the left` +
+        (blockCount && blockIndex === blockCount - 1 ? ' (the rightmost block)' : '');
+  // ช่องที่อาจไม่มี (เช่น ช่อง 4 ตอนไม่รู้ว่ากระดาษมี 3 หรือ 4) → ให้ตอบ NONE ได้
+  const none = blockCount || blockIndex < MIN_BLOCKS
+    ? ''
+    : `\n- If the table does NOT have a ${ORDINALS[blockIndex]} block, reply with exactly: NONE`;
   return `
 Transcribe ONE block of a handwritten number table in this photo.
 
 WHAT TO IGNORE
 - Ignore everything above the table (header boxes such as "ว.บ.", "ชื่อ", "วันที่", "ว.ล." and anything written in them).
-- Ignore the "รวม" row at the bottom, the background, and the other two blocks.
+- Ignore the "รวม" row at the bottom, the background, and the other blocks.
 
 WHICH BLOCK
-- The table has ${BLOCK_COUNT} blocks side by side. Each block has 4 columns: [number] [บ.] [ต.] [ล.]
+- ${layout} Each block has 4 columns: [number] [บ.] [ต.] [ล.]
   (the first column of each block has no header).
-- Read ONLY the ${BLOCK_NAMES[blockIndex]} block: ${BLOCK_WHERE[blockIndex]}.
+- Read ONLY ${where}.${none}
 
 OUTPUT FORMAT — plain text, one line per printed row, nothing else:
 row,number,บ,ต,ล
@@ -46,6 +59,11 @@ HANDWRITING NOTES (this writer)
 - Amounts in บ./ต./ล. are usually one of: 12, 20, 24, 30, 36, 40, 60, 96, 100, 120, 240 (others are possible — write what is there).
 - Read each cell on its own. Do not calculate, and do not copy from neighbouring rows.
 `.trim();
+}
+
+/** AI บอกว่าไม่มีช่องนี้ */
+export function isNoneAnswer(text) {
+  return /^\s*NONE\s*$/i.test(String(text || '').replace(/```[a-z]*|```/gi, ''));
 }
 
 /**

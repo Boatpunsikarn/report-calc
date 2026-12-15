@@ -6,14 +6,15 @@
 //   imageId: string | null,          // รูปที่เก็บใน IndexedDB
 //   status: 'pending' | 'reading' | 'done' | 'error',
 //   error: string | null,
-//   blocks: [                        // BLOCK_COUNT ช่อง
+//   blockCount: 3 | 4,               // จำนวนช่องของกระดาษแผ่นนี้ (ที่แสดง/คำนวณ)
+//   blocks: [                        // เก็บไว้ MAX_BLOCK_COUNT ช่องเสมอ
 //     { rows: [ { num, b, t, l, unsure? } ] } // ROWS_PER_BLOCK แถว (เก็บเป็นข้อความตามที่พิมพ์)
 //                                              // unsure = ['b', ...] ช่องที่ AI ไม่แน่ใจ
 //   ]
 // }
 // ============================================================
 
-import { BLOCK_COUNT, ROWS_PER_BLOCK, LABEL_FIELD, AMOUNT_FIELDS } from '../config.js';
+import { MAX_BLOCK_COUNT, DEFAULT_BLOCK_COUNT, BLOCK_COUNT_OPTIONS, ROWS_PER_BLOCK, LABEL_FIELD, AMOUNT_FIELDS } from '../config.js';
 
 export const ROW_KEYS = [LABEL_FIELD.key, ...AMOUNT_FIELDS.map((f) => f.key)];
 
@@ -27,12 +28,22 @@ export function createEmptyRow() {
 }
 
 export function createEmptyBlocks() {
-  return Array.from({ length: BLOCK_COUNT }, () => ({
+  return Array.from({ length: MAX_BLOCK_COUNT }, () => ({
     rows: Array.from({ length: ROWS_PER_BLOCK }, createEmptyRow),
   }));
 }
 
-export function createSheet({ name = '', imageId = null, status = 'done' } = {}) {
+/** จำนวนช่องของแผ่น (ข้อมูลเก่าที่ไม่มีค่านี้ = 3) */
+export function blockCountOf(sheet) {
+  return BLOCK_COUNT_OPTIONS.includes(sheet?.blockCount) ? sheet.blockCount : DEFAULT_BLOCK_COUNT;
+}
+
+/** เฉพาะช่องที่ใช้จริงของแผ่นนี้ */
+export function visibleBlocks(sheet) {
+  return sheet.blocks.slice(0, blockCountOf(sheet));
+}
+
+export function createSheet({ name = '', imageId = null, status = 'done', blockCount = DEFAULT_BLOCK_COUNT } = {}) {
   const now = Date.now();
   return {
     id: newId(),
@@ -41,6 +52,7 @@ export function createSheet({ name = '', imageId = null, status = 'done' } = {})
     updatedAt: now,
     imageId,
     status,
+    blockCount,
     error: null,
     blocks: createEmptyBlocks(),
   };
@@ -48,13 +60,13 @@ export function createSheet({ name = '', imageId = null, status = 'done' } = {})
 
 /**
  * แปลงผลลัพธ์จากตัวอ่าน (หรือข้อมูลเก่า) ให้เป็นรูปแบบมาตรฐานเสมอ
- * — ครบ BLOCK_COUNT ช่อง ช่องละ ROWS_PER_BLOCK แถว ค่าทุกช่องเป็น string
+ * — ครบ MAX_BLOCK_COUNT ช่อง ช่องละ ROWS_PER_BLOCK แถว ค่าทุกช่องเป็น string
  * รับได้ทั้ง [{rows:[...]}] และ [[...]]
  */
 export function normalizeBlocks(input) {
   const blocks = createEmptyBlocks();
   if (!Array.isArray(input)) return blocks;
-  input.slice(0, BLOCK_COUNT).forEach((block, bi) => {
+  input.slice(0, MAX_BLOCK_COUNT).forEach((block, bi) => {
     const rows = Array.isArray(block) ? block : block?.rows;
     if (!Array.isArray(rows)) return;
     rows.slice(0, ROWS_PER_BLOCK).forEach((row, ri) => {
@@ -74,7 +86,7 @@ export function normalizeBlocks(input) {
 
 /** นับช่องที่ AI ไม่แน่ใจ (ยังไม่ได้แก้/ยืนยัน) */
 export function countUnsure(sheet) {
-  return sheet.blocks.reduce((n, b) => n + b.rows.reduce((m, r) => m + (r.unsure?.length || 0), 0), 0);
+  return visibleBlocks(sheet).reduce((n, b) => n + b.rows.reduce((m, r) => m + (r.unsure?.length || 0), 0), 0);
 }
 
 /** ตารางว่างทั้งหมดหรือไม่ */
