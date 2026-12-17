@@ -62,6 +62,7 @@ export function mountSheetEditor({ onEmptyAction }) {
           h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => reread(sheet) }, 'อ่านรูปใหม่'),
         h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => clearSheet(sheet) }, 'ล้างตาราง'),
         h('button', { class: 'btn btn-ghost btn-danger', type: 'button', onclick: () => removeSheet(sheet) }, 'ลบแผ่น'),
+        h('button', { class: 'btn btn-ghost btn-danger', type: 'button', onclick: removeAllSheets }, 'ลบทุกแผ่น'),
       ),
     );
 
@@ -150,6 +151,17 @@ export function mountSheetEditor({ onEmptyAction }) {
   function clearSheet(sheet) {
     if (!confirm(`ล้างตัวเลขทั้งหมดใน "${sheet.name}"?`)) return;
     store.update(sheet.id, { blocks: createEmptyBlocks() });
+  }
+
+  /** ลบทุกแผ่นของคนที่เลือกอยู่ (คนอื่นไม่โดน) */
+  async function removeAllSheets() {
+    if (isBusy()) return toast('รอให้อ่านรูปเสร็จก่อน', 'warn');
+    const n = store.sheets.length;
+    const who = store.currentPerson?.name || '';
+    if (!confirm(`ลบทุกแผ่นของ "${who}" ทั้งหมด ${n} แผ่น (รวมรูป)?\nกู้คืนไม่ได้ — คนอื่นไม่โดนลบ`)) return;
+    store.sheets.forEach((s) => forgetImage(s.imageId));
+    await store.removeAll();
+    toast(`ลบ ${n} แผ่นของ "${who}" แล้ว`);
   }
 
   async function removeSheet(sheet) {
