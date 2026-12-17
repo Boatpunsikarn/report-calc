@@ -18,6 +18,7 @@ import { forgetImage } from './image-urls.js';
 import { STATUS_TEXT } from './sheet-list.js';
 import { toast } from './toast.js';
 import { formatDuration } from './time.js';
+import { createRankingPanel } from './ranking-panel.js';
 import { BLOCK_COUNT_OPTIONS } from '../config.js';
 
 export function mountSheetEditor({ onEmptyAction }) {
@@ -64,15 +65,35 @@ export function mountSheetEditor({ onEmptyAction }) {
       ),
     );
 
+    // ตาราง กับ ตัวเลขยอดฮิต สลับกันในช่องขวา (รูปอยู่ซ้ายเหมือนเดิม)
+    const ranking = createRankingPanel();
+    const tablePanel = (table, blockCount) => {
+      const tableArea = h('div', {}, viewSwitch(table, blockCount), h('div', { class: 'table-scroll' }, table.el));
+      const show = (mode) => {
+        settings.set('panelMode', mode);
+        tableArea.hidden = mode !== 'table';
+        ranking.el.hidden = mode !== 'rank';
+        tabs.forEach((t) => t.classList.toggle('on', t.dataset.mode === mode));
+        if (mode === 'rank') ranking.refresh();
+      };
+      const tabs = [
+        ['table', '📋 ตาราง'],
+        ['rank', '🏆 ตัวเลขยอดฮิต'],
+      ].map(([mode, label]) => h('button', { type: 'button', class: 'tab', dataset: { mode }, onclick: () => show(mode) }, label));
+      const panel = h('div', { class: 'table-panel' }, h('div', { class: 'tabs' }, tabs), tableArea, ranking.el);
+      show(settings.get('panelMode') === 'rank' ? 'rank' : 'table');
+      return panel;
+    };
+
     const body = h(
       'div',
       { class: 'editor-body' + (sheet.imageId ? '' : ' no-image') },
       sheet.imageId && createImagePanel(sheet),
-      h('div', { class: 'table-panel' }, viewSwitch(table, blockCount), h('div', { class: 'table-scroll' }, table.el)),
+      tablePanel(table, blockCount),
     );
 
     root.replaceChildren(h('section', { class: 'editor' }, head, totalsEl, unsureEl, body));
-    current = { sheetId: sheet.id, table, totalsEl, statusEl, unsureEl, blockCount };
+    current = { sheetId: sheet.id, table, totalsEl, statusEl, unsureEl, blockCount, ranking };
     refreshUnsure(sheet);
     refreshTotals(sheet);
     refreshStatus(sheet);
@@ -140,6 +161,14 @@ export function mountSheetEditor({ onEmptyAction }) {
 
   // ---------- ฟังเหตุการณ์ ----------
   store.on('select', render);
+  // ยอดฮิตนับทุกแผ่นของคนนี้ได้ → แผ่นไหนเปลี่ยนก็คิดใหม่
+  const refreshRanking = (sheet) => {
+    if (current?.ranking && (!sheet || sheet.personId === store.personId)) current.ranking.refresh();
+  };
+  store.on('cell', refreshRanking);
+  store.on('sheet', refreshRanking);
+  store.on('list', () => refreshRanking());
+
   store.on('cell', (sheet) => {
     if (current?.sheetId !== sheet.id) return;
     current.table.refreshTotals();

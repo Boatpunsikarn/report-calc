@@ -207,6 +207,37 @@ button { font: inherit; color: inherit; }
 /* ดูทีละช่อง */
 .sheet-table .off { display: none; }
 
+/* ---------- แท็บ ตาราง / ยอดฮิต ---------- */
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; border-bottom: 2px solid var(--line); }
+.tab {
+  border: 0; background: none; padding: 8px 14px; cursor: pointer; font-weight: 600; color: var(--muted);
+  border-bottom: 3px solid transparent; margin-bottom: -2px;
+}
+.tab.on { color: var(--brand); border-bottom-color: var(--brand); }
+
+/* ---------- ตัวเลขยอดฮิต ---------- */
+.rank-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.rank-tools .view-switch { margin-bottom: 0; }
+.rank-note { margin: 6px 0 10px; }
+.rank-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.rank-group { background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+.rank-group h3 {
+  margin: 0; padding: 8px 12px; font-size: 16px; background: var(--brand); color: #fff;
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+.rank-sum { font-size: 13px; font-weight: 400; color: #d6e2f5; }
+.rank-scroll { max-height: calc(100vh - 230px); overflow: auto; }
+.rank-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rank-table th { position: sticky; top: 0; background: #f6f8fc; font-size: 13px; padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+.rank-table th:nth-child(2) { text-align: left; }
+.rank-table td { padding: 5px 10px; border-bottom: 1px solid #edf1f7; text-align: right; }
+.rank-no { color: var(--muted); width: 56px; font-size: 13px; }
+.rank-table td.rank-num { text-align: left; font-weight: 700; font-size: 17px; letter-spacing: 0.5px; }
+.rank-val { font-weight: 600; font-size: 16px; }
+.rank-table tbody tr:nth-child(-n + 3):not(.zero) td { background: #fff7e0; }
+.rank-table tr.zero td { color: #a8b0bf; font-weight: 400; }
+.rank-empty { text-align: center !important; color: var(--muted); }
+
 /* ---------- ว่าง ---------- */
 .empty {
   max-width: 520px; margin: 8vh auto; text-align: center;
@@ -267,6 +298,7 @@ button { font: inherit; color: inherit; }
   .totals { grid-template-columns: repeat(var(--blocks, 3), 1fr); }
   .total-card.grand { grid-column: 1 / -1; }
   .table-scroll { max-height: 78vh; }
+  .rank-scroll { max-height: 70vh; }
 }
 @media (max-width: 600px) {
   #editor { padding: 10px; }
@@ -280,4 +312,7 @@ button { font: inherit; color: inherit; }
   .total-value { font-size: 18px; }
   .totals[style*='--blocks: 4'] { grid-template-columns: repeat(2, 1fr); }
   .editor-actions { margin-left: 0; width: 100%; }
+  .rank-groups { gap: 8px; }
+  .rank-table td, .rank-table th { padding: 5px 6px; }
+  .rank-no { width: 36px; }
 }

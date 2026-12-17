@@ -137,3 +137,31 @@ test('โหมดคำขอเดียว: แปลงคำตอบทั
   assert.match(sheetPrompt(), /BLOCKS=3 or BLOCKS=4/);
   assert.doesNotMatch(sheetPrompt(4), /BLOCKS=/);
 });
+
+// ---------- ตัวเลขยอดฮิต ----------
+import { rankNumbers } from '../js/core/ranking.js';
+
+test('ยอดฮิต: รวมตามเลข แยก 2/3 ตัว เรียงมากไปน้อย, 0 นำหน้านับเป็นเลขของมัน', () => {
+  const a = createSheet();
+  a.blocks[0].rows[0] = { num: '24', b: '12', t: '12', l: '' };
+  a.blocks[1].rows[0] = { num: '24', b: '', t: '', l: '6' };
+  a.blocks[2].rows[0] = { num: '04', b: '100', t: '', l: '' };
+  a.blocks[0].rows[1] = { num: '895', b: '12', t: '12', l: '12' };
+  a.blocks[0].rows[2] = { num: '7', b: '5', t: '', l: '' };   // 1 หลัก → ข้าม
+  a.blocks[0].rows[3] = { num: '33', b: '', t: '', l: '' };   // มูลค่า 0
+  const b = createSheet();
+  b.blocks[0].rows[0] = { num: '895', b: '1', t: '', l: '' };
+  b.blocks[3].rows[0] = { num: '24', b: '999', t: '', l: '' }; // ช่อง 4 ของแผ่น 3 ช่อง → ไม่นับ
+  const r = rankNumbers([a, b]);
+  assert.deepEqual(r.groups[0].items, [
+    { num: '04', total: 100, count: 1 },
+    { num: '24', total: 30, count: 2 },
+    { num: '33', total: 0, count: 1 },
+  ]);
+  assert.deepEqual(r.groups[1].items, [{ num: '895', total: 37, count: 2 }]);
+  assert.equal(r.skipped, 1);
+  const all = rankNumbers([a], { showAll: true });
+  assert.equal(all.groups[0].items.length, 100);
+  assert.equal(all.groups[1].items.length, 1000);
+  assert.equal(all.groups[1].items.at(-1).num, '999');
+});
