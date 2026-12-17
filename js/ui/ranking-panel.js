@@ -11,6 +11,22 @@ import { settings } from '../storage/settings.js';
 import { rankNumbers } from '../core/ranking.js';
 import { formatNumber } from '../core/calc.js';
 import { debounce } from '../core/events.js';
+import { exportRanking } from '../export/index.js';
+import { toast } from './toast.js';
+
+/** แผ่นที่ยอดฮิตใช้คิด ตามที่เลือก (แผ่นนี้ / ทุกแผ่นของคนนี้) */
+export function rankingSheets() {
+  return settings.get('rankScope') === 'sheet' ? [store.selected].filter(Boolean) : store.sheets;
+}
+
+/** ส่งออกยอดฮิตตามที่เลือกอยู่ในแท็บยอดฮิต */
+export async function exportCurrentRanking(format) {
+  await store.flush();
+  const sheets = rankingSheets();
+  if (!sheets.length) return toast('ยังไม่มีแผ่นให้ส่งออก', 'warn');
+  const scopeLabel = settings.get('rankScope') === 'sheet' ? `แผ่น ${sheets[0].name}` : `ทุกแผ่น (${sheets.length} แผ่น)`;
+  exportRanking(sheets, format, { personName: store.currentPerson?.name, scopeLabel, showAll: settings.get('rankShowAll') });
+}
 
 export function createRankingPanel() {
   const body = h('div', { class: 'rank-groups' });
@@ -34,7 +50,7 @@ export function createRankingPanel() {
   );
 
   function refresh() {
-    const sheets = settings.get('rankScope') === 'sheet' ? [store.selected].filter(Boolean) : store.sheets;
+    const sheets = rankingSheets();
     const { groups, skipped } = rankNumbers(sheets, { showAll: settings.get('rankShowAll') });
     body.replaceChildren(...groups.map(groupTable));
     note.textContent =
@@ -54,21 +70,23 @@ export function createRankingPanel() {
     return wrap;
   }
 
-  const el = h('div', { class: 'rank-panel' }, h('div', { class: 'rank-tools' }, scopeSwitch, zeroSwitch), note, body);
+  const exportBtns = h(
+    'div',
+    { class: 'rank-export' },
+    h('button', { class: 'btn btn-sm', type: 'button', onclick: () => exportCurrentRanking('xlsx') }, '⇩ Excel'),
+    h('button', { class: 'btn btn-sm', type: 'button', onclick: () => exportCurrentRanking('csv') }, '⇩ CSV'),
+  );
+  const el = h('div', { class: 'rank-panel' }, h('div', { class: 'rank-tools' }, scopeSwitch, zeroSwitch, exportBtns), note, body);
   refresh();
   return { el, refresh: debounce(refresh, 150) };
 }
 
 function groupTable(group) {
-  let rank = 0;
-  let prev = null;
-  const rows = group.items.map((item, i) => {
-    if (item.total !== prev) rank = i + 1; // มูลค่าเท่ากัน = อันดับเดียวกัน
-    prev = item.total;
+  const rows = group.items.map((item) => {
     return h(
       'tr',
       { class: item.total === 0 ? 'zero' : '' },
-      h('td', { class: 'rank-no' }, String(rank)),
+      h('td', { class: 'rank-no' }, String(item.rank)),
       h('td', { class: 'rank-num' }, item.num),
       h('td', { class: 'rank-val' }, formatNumber(item.total)),
     );

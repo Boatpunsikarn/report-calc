@@ -7,6 +7,7 @@ import { store } from '../services/sheet-store.js';
 import { addImagesWithFeedback } from './read-actions.js';
 import { exportSheets } from '../export/index.js';
 import { toast } from './toast.js';
+import { exportCurrentRanking } from './ranking-panel.js';
 
 export function mountToolbar({ openSettings }) {
   const fileInput = $('#file-input');
@@ -40,6 +41,7 @@ export function mountToolbar({ openSettings }) {
     const btn = e.target.closest('[data-export]');
     if (!btn) return;
     const [scope, format] = btn.dataset.export.split(':');
+    if (scope === 'rank') return exportCurrentRanking(format);
     await store.flush();
     const sheets = scope === 'all' ? store.sheets : [store.selected].filter(Boolean);
     if (!sheets.length) return toast('ยังไม่มีแผ่นให้ส่งออก', 'warn');

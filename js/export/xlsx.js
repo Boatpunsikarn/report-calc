@@ -1,5 +1,6 @@
 // ============================================================
-// export/xlsx.js — ส่งออกเป็นไฟล์ Excel (.xlsx) แยกแท็บละ 1 แผ่น
+// export/xlsx.js — ส่งออกเป็นไฟล์ Excel (.xlsx)
+//   gridsToXlsx: ตารางหลายชุด → แท็บละชุด (ใช้ได้ทั้งแผ่นงานและตัวเลขยอดฮิต)
 // ============================================================
 
 import { sheetToGrid } from './table-layout.js';
@@ -7,22 +8,28 @@ import { createZip } from './zip.js';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export function sheetsToXlsx(sheets) {
-  const names = uniqueSheetNames(sheets.map((s) => s.name));
+/** แผ่นงาน → แท็บละแผ่น (+ แท็บเพิ่มเติม เช่น ยอดฮิต ต่อท้าย) */
+export function sheetsToXlsx(sheets, extraTabs = []) {
+  return gridsToXlsx([...sheets.map((s) => ({ name: s.name, grid: sheetToGrid(s) })), ...extraTabs]);
+}
+
+/** @param {{ name: string, grid: { rows, boldRows, freezeRows? } }[]} tabs */
+export function gridsToXlsx(tabs) {
+  const names = uniqueSheetNames(tabs.map((t) => t.name));
   const files = [
-    { name: '[Content_Types].xml', data: contentTypes(sheets.length) },
+    { name: '[Content_Types].xml', data: contentTypes(tabs.length) },
     { name: '_rels/.rels', data: ROOT_RELS },
     { name: 'xl/workbook.xml', data: workbook(names) },
-    { name: 'xl/_rels/workbook.xml.rels', data: workbookRels(sheets.length) },
+    { name: 'xl/_rels/workbook.xml.rels', data: workbookRels(tabs.length) },
     { name: 'xl/styles.xml', data: STYLES },
-    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: worksheet(sheetToGrid(s)) })),
+    ...tabs.map((t, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: worksheet(t.grid) })),
   ];
   return createZip(files, XLSX_MIME);
 }
 
 // ---------- worksheet ----------
 
-function worksheet({ rows, boldRows }) {
+function worksheet({ rows, boldRows, freezeRows = 3 }) {
   const bold = new Set(boldRows);
   const body = rows
     .map((row, r) => {
@@ -36,7 +43,7 @@ function worksheet({ rows, boldRows }) {
   return (
     XML_HEAD +
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${freezeRows}" topLeftCell="A${freezeRows + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
     `<cols><col min="1" max="1" width="11" customWidth="1"/></cols>` +
     `<sheetData>${body}</sheetData></worksheet>`
   );

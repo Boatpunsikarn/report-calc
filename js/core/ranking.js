@@ -18,7 +18,7 @@ export const GROUPS = [
 /**
  * @param {object[]} sheets
  * @param {{ showAll?: boolean }} [opts]
- * @returns {{ groups: { digits, label, items: { num, total, count }[], sum }[], skipped: number }}
+ * @returns {{ groups: { digits, label, items: { rank, num, total, count }[], sum }[], skipped: number }}
  */
 export function rankNumbers(sheets, { showAll = false } = {}) {
   const maps = Object.fromEntries(GROUPS.map((g) => [g.digits, new Map()]));
@@ -51,6 +51,8 @@ export function rankNumbers(sheets, { showAll = false } = {}) {
       }
     }
     const items = [...map.values()].sort((a, b) => b.total - a.total || a.num.localeCompare(b.num));
+    // อันดับ: มูลค่าเท่ากัน = อันดับเดียวกัน (1, 1, 3, …)
+    items.forEach((it, i) => (it.rank = i > 0 && it.total === items[i - 1].total ? items[i - 1].rank : i + 1));
     return { ...g, items, sum: items.reduce((s, x) => s + x.total, 0) };
   });
   return { groups, skipped };

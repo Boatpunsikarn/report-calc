@@ -5,7 +5,12 @@
 import { sheetToGrid } from './table-layout.js';
 
 export function sheetsToCsv(sheets) {
-  const parts = sheets.map((sheet) => sheetToGrid(sheet).rows.map((row) => row.map(csvCell).join(',')).join('\r\n'));
+  return gridsToCsv(sheets.map(sheetToGrid));
+}
+
+/** ตารางหลายชุดต่อกันในไฟล์เดียว คั่นด้วยบรรทัดว่าง */
+export function gridsToCsv(grids) {
+  const parts = grids.map((g) => g.rows.map((row) => row.map(csvCell).join(',')).join('\r\n'));
   return '\uFEFF' + parts.join('\r\n\r\n') + '\r\n'; // BOM ให้ Excel อ่านภาษาไทยถูก
 }
 

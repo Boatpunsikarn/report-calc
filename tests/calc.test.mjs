@@ -154,14 +154,27 @@ test('ยอดฮิต: รวมตามเลข แยก 2/3 ตัว �
   b.blocks[3].rows[0] = { num: '24', b: '999', t: '', l: '' }; // ช่อง 4 ของแผ่น 3 ช่อง → ไม่นับ
   const r = rankNumbers([a, b]);
   assert.deepEqual(r.groups[0].items, [
-    { num: '04', total: 100, count: 1 },
-    { num: '24', total: 30, count: 2 },
-    { num: '33', total: 0, count: 1 },
+    { num: '04', total: 100, count: 1, rank: 1 },
+    { num: '24', total: 30, count: 2, rank: 2 },
+    { num: '33', total: 0, count: 1, rank: 3 },
   ]);
-  assert.deepEqual(r.groups[1].items, [{ num: '895', total: 37, count: 2 }]);
+  assert.deepEqual(r.groups[1].items, [{ num: '895', total: 37, count: 2, rank: 1 }]);
   assert.equal(r.skipped, 1);
   const all = rankNumbers([a], { showAll: true });
   assert.equal(all.groups[0].items.length, 100);
   assert.equal(all.groups[1].items.length, 1000);
   assert.equal(all.groups[1].items.at(-1).num, '999');
+});
+
+test('ส่งออกยอดฮิต: 2 กลุ่มข้างกัน, เลขเป็นข้อความ, แถวรวม', async () => {
+  const { rankingToGrid } = await import('../js/export/ranking-layout.js');
+  const { gridsToCsv } = await import('../js/export/csv.js');
+  const a = createSheet();
+  a.blocks[0].rows[0] = { num: '04', b: '100', t: '', l: '' };
+  a.blocks[0].rows[1] = { num: '895', b: '12', t: '12', l: '12' };
+  const g = rankingToGrid(rankNumbers([a]), 'T');
+  assert.ok(g.rows.every((r) => r.length === 7));
+  assert.deepEqual(g.rows[3], [1, '04', 100, null, 1, '895', 36]);
+  assert.deepEqual(g.rows.at(-1), ['รวม', null, 100, null, 'รวม', null, 36]);
+  assert.match(gridsToCsv([g]), /1,="04",100,,1,895,36/);
 });

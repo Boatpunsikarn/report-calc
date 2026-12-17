@@ -218,6 +218,7 @@ button { font: inherit; color: inherit; }
 /* ---------- ตัวเลขยอดฮิต ---------- */
 .rank-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .rank-tools .view-switch { margin-bottom: 0; }
+.rank-export { display: flex; gap: 6px; margin-left: auto; align-items: center; }
 .rank-note { margin: 6px 0 10px; }
 .rank-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .rank-group { background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
