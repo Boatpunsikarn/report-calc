@@ -9,7 +9,9 @@ const KEY = 'report-calc:settings';
 
 const DEFAULTS = {
   readerId: DEFAULT_READER_ID,
-  selectedSheetId: null,
+  people: [], // [{ id, name }] — แยกข้อมูลตามคน
+  personId: null, // คนที่เลือกอยู่
+  selectedByPerson: {}, // { [personId]: sheetId } — จำแผ่นที่เปิดค้างของแต่ละคน
   blockMode: 'auto', // จำนวนช่องในกระดาษ: 'auto' (ให้ AI นับ) | '3' | '4'
   hideImage: false, // ซ่อนรูปข้างตาราง
   blockView: 'all', // 'all' | '0' | '1' | '2' — ดูทีละช่องบนจอเล็ก

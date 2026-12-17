@@ -5,9 +5,10 @@
 import { sheetsToCsv } from './csv.js';
 import { sheetsToXlsx } from './xlsx.js';
 
-export function exportSheets(sheets, format) {
+export function exportSheets(sheets, format, personName = '') {
   if (!sheets.length) return;
-  const base = sheets.length === 1 ? safeFileName(sheets[0].name) : `ทุกแผ่น-${sheets.length}แผ่น-${today()}`;
+  const prefix = personName ? `${personName}-` : '';
+  const base = safeFileName(prefix + (sheets.length === 1 ? sheets[0].name : `ทุกแผ่น-${sheets.length}แผ่น-${today()}`));
   if (format === 'csv') {
     download(new Blob([sheetsToCsv(sheets)], { type: 'text/csv;charset=utf-8' }), `${base}.csv`);
   } else {

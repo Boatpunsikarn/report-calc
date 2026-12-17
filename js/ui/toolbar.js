@@ -43,7 +43,7 @@ export function mountToolbar({ openSettings }) {
     await store.flush();
     const sheets = scope === 'all' ? store.sheets : [store.selected].filter(Boolean);
     if (!sheets.length) return toast('ยังไม่มีแผ่นให้ส่งออก', 'warn');
-    exportSheets(sheets, format);
+    exportSheets(sheets, format, store.currentPerson?.name);
   });
 
   // ---------- ลากรูปมาวาง ----------

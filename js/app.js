@@ -18,11 +18,13 @@ import { mountSheetList } from './ui/sheet-list.js';
 import { mountSheetEditor } from './ui/sheet-editor.js';
 import { mountSettingsDialog } from './ui/settings-dialog.js';
 import { mountProgressBar } from './ui/progress-bar.js';
+import { mountPeopleBar } from './ui/people-bar.js';
 import { toast } from './ui/toast.js';
 
 async function main() {
   const settingsDialog = mountSettingsDialog();
   const actions = mountToolbar({ openSettings: settingsDialog.open });
+  mountPeopleBar();
   mountSheetList();
   mountSheetEditor({ onEmptyAction: (name) => actions[name]?.() });
   mountProgressBar();

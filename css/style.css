@@ -59,6 +59,14 @@ button { font: inherit; color: inherit; }
   background: var(--paper); border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; color: var(--brand); }
+.people { display: flex; align-items: center; gap: 6px; margin-right: auto; margin-left: 8px; min-width: 0; }
+.person-icon { font-size: 16px; }
+.person-select {
+  font: inherit; font-weight: 600; height: 36px; max-width: 220px; min-width: 0;
+  padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--brand-soft); color: var(--brand);
+}
+.people .menu { left: 0; right: auto; }
+.menu button.danger { color: var(--danger); }
 .actions { display: flex; align-items: center; gap: 8px; }
 .menu-wrap { position: relative; }
 .menu {
@@ -264,6 +272,9 @@ button { font: inherit; color: inherit; }
   #editor { padding: 10px; }
   .topbar { padding: 8px 10px; }
   .brand span { display: none; }
+  .people { margin-left: 2px; }
+  .person-icon { display: none; }
+  .person-select { max-width: 120px; }
   .actions .label { display: none; }
   .actions .btn { padding: 0 12px; }
   .total-value { font-size: 18px; }

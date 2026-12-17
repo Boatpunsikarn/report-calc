@@ -58,7 +58,7 @@ export function mountSettingsDialog() {
       ),
       h('p', { class: 'hint' }, 'ถ้ารู้แน่ว่าเป็นแบบไหน เลือก 3 หรือ 4 จะแม่นกว่าและประหยัดกว่า · แผ่นไหนผิด กดเปลี่ยน "3 ช่อง / 4 ช่อง" ข้างชื่อแผ่นได้'),
       h('h3', {}, 'ข้อมูล'),
-      h('p', { class: 'hint' }, `เก็บไว้ในเบราว์เซอร์เครื่องนี้ ${store.sheets.length} แผ่น (ไม่ได้ส่งขึ้นเซิร์ฟเวอร์)`),
+      h('p', { class: 'hint' }, `"${store.currentPerson?.name}" มี ${store.sheets.length} แผ่น · ทั้งเครื่อง ${store.all.length} แผ่น (เก็บในเบราว์เซอร์เครื่องนี้ ไม่ได้ส่งขึ้นเซิร์ฟเวอร์)`),
       h(
         'button',
         {
@@ -66,13 +66,13 @@ export function mountSettingsDialog() {
           type: 'button',
           onclick: async () => {
             if (!store.sheets.length) return;
-            if (!confirm(`ลบทั้งหมด ${store.sheets.length} แผ่น (รวมรูป)? กู้คืนไม่ได้`)) return;
+            if (!confirm(`ลบแผ่นทั้งหมดของ "${store.currentPerson?.name}" ${store.sheets.length} แผ่น (รวมรูป)? กู้คืนไม่ได้`)) return;
             await store.removeAll();
             dialog.close();
             toast('ลบข้อมูลทั้งหมดแล้ว');
           },
         },
-        'ลบข้อมูลทั้งหมด',
+        'ลบแผ่นทั้งหมดของคนนี้',
       ),
     );
   }
